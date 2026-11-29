@@ -10,17 +10,43 @@ function declared(name: string): string | undefined {
 }
 
 describe('cardStyles: layout', () => {
-  test('host and ha-card are block elements without forced dimensions', () => {
+  test('host is a block element, ha-card a column flexbox, both without forced dimensions', () => {
     expect(text).toMatch(/:host\s*{\s*display: block;\s*}/);
-    expect(text).toMatch(/ha-card\s*{\s*display: block;\s*}/);
-    expect(text).not.toMatch(/min-height|max-height/);
+    expect(text).toMatch(
+      /\sha-card\s*{\s*display: flex;\s*flex-direction: column;\s*box-sizing: border-box;\s*overflow: hidden;\s*}/
+    );
+    expect(text).not.toContain('max-height');
+    // The only min-height lets the svg shrink inside a card that card-mod gives a fixed height.
+    expect(Array.from(text.matchAll(/min-height:\s*([^;]+);/g), (match) => match[1])).toEqual([
+      '0',
+    ]);
     // The only heights: auto for the svg (from the viewBox) and 100 % for an icon inside its box.
     const heights = Array.from(text.matchAll(/[^-]height:\s*([^;]+);/g), (match) => match[1]);
     expect(heights.sort()).toEqual(['100%', 'auto']);
   });
 
-  test('the wheel svg fills the width and takes its height from the viewBox', () => {
-    expect(text).toMatch(/svg\.wheel\s*{\s*display: block;\s*width: 100%;\s*height: auto;\s*}/);
+  test('the wheel svg fills the width, takes its height from the viewBox and may shrink', () => {
+    const block = /svg\.wheel\s*{([^}]*)}/.exec(text)?.[1] ?? '';
+    expect(block).toMatch(
+      /^\s*display: block;\s*width: 100%;\s*height: auto;\s*(\/\*[^*]*\*\/\s*)?flex: 1 1 auto;\s*min-height: 0;\s*$/
+    );
+  });
+
+  test('the sentence is centred with padding, its second line a smaller block', () => {
+    const sentence = /\.sentence\s*{([^}]*)}/.exec(text)?.[1] ?? '';
+    expect(sentence).toContain('padding: 4px 16px 12px;');
+    expect(sentence).toContain('text-align: center;');
+    expect(sentence).toContain('color: var(--season-wheel-sentence-color);');
+    expect(sentence).toContain('font-size: var(--season-wheel-font-sentence);');
+    const next = /\.sentence-next\s*{([^}]*)}/.exec(text)?.[1] ?? '';
+    expect(next).toContain('display: block;');
+    expect(next).toContain('margin-top: 4px;');
+    expect(next).toContain('color: var(--season-wheel-sentence-next-color);');
+    expect(next).toContain('font-size: var(--season-wheel-font-sentence-next);');
+  });
+
+  test('the warning gets no styling of its own', () => {
+    expect(text).not.toContain('.warning');
   });
 
   test('contains no !important and sets no font family', () => {
@@ -54,6 +80,10 @@ describe('cardStyles: CSS custom properties', () => {
     ['--season-wheel-font-neighbor-range', '11.5px'],
     ['--season-wheel-icon-size', '32px'],
     ['--season-wheel-icon-size-neighbor', '22px'],
+    ['--season-wheel-sentence-color', 'var(--primary-text-color, #e8e8ee)'],
+    ['--season-wheel-sentence-next-color', 'var(--secondary-text-color, #9a9aa8)'],
+    ['--season-wheel-font-sentence', '15px'],
+    ['--season-wheel-font-sentence-next', '13px'],
   ])('%s defaults to %s', (name, value) => {
     expect(declared(name)).toBe(value);
   });
@@ -61,8 +91,8 @@ describe('cardStyles: CSS custom properties', () => {
   test('the defaults are declared on ha-card with zero specificity so card-mod can override them', () => {
     const block = /:where\(ha-card\)\s*{([^}]*)}/.exec(text)?.[1] ?? '';
     const names = Array.from(block.matchAll(/(--season-wheel-[\w-]+):/g), (match) => match[1]);
-    expect(names).toHaveLength(20);
-    expect(new Set(names).size).toBe(20);
+    expect(names).toHaveLength(24);
+    expect(new Set(names).size).toBe(24);
   });
 
   test('every --season-wheel-* variable that is used is also declared', () => {

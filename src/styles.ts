@@ -14,8 +14,15 @@ export const cardStyles = css`
     display: block;
   }
 
+  /*
+   * A column flexbox so that a height given to ha-card by card-mod shrinks the wheel instead of
+   * pushing the sentence out of the card (appendix D, rule 3); the card sets no height itself.
+   */
   ha-card {
-    display: block;
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    overflow: hidden;
   }
 
   /*
@@ -41,6 +48,10 @@ export const cardStyles = css`
     --season-wheel-font-neighbor-range: 11.5px;
     --season-wheel-icon-size: 32px;
     --season-wheel-icon-size-neighbor: 22px;
+    --season-wheel-sentence-color: var(--primary-text-color, #e8e8ee);
+    --season-wheel-sentence-next-color: var(--secondary-text-color, #9a9aa8);
+    --season-wheel-font-sentence: 15px;
+    --season-wheel-font-sentence-next: 13px;
   }
 
   /* The SVG fills the card width; its height follows from the viewBox (appendix D, rule 3). */
@@ -48,6 +59,9 @@ export const cardStyles = css`
     display: block;
     width: 100%;
     height: auto;
+    /* A zero minimum lets the flex item shrink below its viewBox height in a fixed-height card. */
+    flex: 1 1 auto;
+    min-height: 0;
   }
 
   /* Slices: colour per season, opacity per position. */
@@ -130,5 +144,20 @@ export const cardStyles = css`
 
   .text.neighbor .icon ha-icon {
     --mdc-icon-size: var(--season-wheel-icon-size-neighbor);
+  }
+
+  /* The sentence is plain HTML below the wheel (appendix D, rule 8). */
+  .sentence {
+    padding: 4px 16px 12px;
+    text-align: center;
+    color: var(--season-wheel-sentence-color);
+    font-size: var(--season-wheel-font-sentence);
+  }
+
+  .sentence-next {
+    display: block;
+    margin-top: 4px;
+    color: var(--season-wheel-sentence-next-color);
+    font-size: var(--season-wheel-font-sentence-next);
   }
 `;

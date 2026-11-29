@@ -53,6 +53,41 @@ const EXPECTED: ReadonlyArray<[TranslationKey, string, string, boolean]> = [
   ['sentence.next.summer', 'Danach kommt der Sommer.', 'Next comes summer.', false],
   ['sentence.next.autumn', 'Danach kommt der Herbst.', 'Next comes autumn.', false],
   ['sentence.next.winter', 'Danach kommt der Winter.', 'Next comes winter.', false],
+  [
+    'warning.entity_not_found',
+    'Entität nicht verfügbar: {entity}',
+    'Entity not available: {entity}',
+    false,
+  ],
+  [
+    'warning.entity_unavailable',
+    '{entity} ist zurzeit nicht verfügbar',
+    '{entity} is currently unavailable',
+    false,
+  ],
+  [
+    'warning.invalid_state',
+    '{entity} hat keinen Jahreszeiten-Zustand (spring, summer, autumn, winter)',
+    '{entity} has no season state (spring, summer, autumn, winter)',
+    false,
+  ],
+  ['editor.entity', 'Jahreszeit-Entität', 'Season entity', false],
+  [
+    'editor.entity_helper',
+    'Sensor mit dem Zustand spring, summer, autumn oder winter (SolsticeHub: Aktuelle Jahreszeit)',
+    'Sensor whose state is spring, summer, autumn or winter (SolsticeHub: Current season)',
+    false,
+  ],
+  ['editor.show_progress', 'Fortschritt als Füllung anzeigen', 'Show progress as fill', false],
+  ['editor.show_percent', 'Prozentzahl anzeigen', 'Show percentage', false],
+  ['editor.show_sentence', 'Satz unter dem Kreis anzeigen', 'Show sentence below the wheel', false],
+  ['editor.colors', 'Farben', 'Colors', false],
+  [
+    'editor.yaml_only',
+    'Eigene Quellen für Fortschritt und Termine (progress, seasons) und die Symbole (icons) lassen sich nur im YAML einstellen.',
+    'Custom sources for progress and dates (progress, seasons) and the icons (icons) can only be set in YAML.',
+    false,
+  ],
 ];
 
 describe('t', () => {

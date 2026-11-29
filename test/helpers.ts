@@ -226,3 +226,29 @@ export function addSolsticeHubCalendar(
   }
   return calendar;
 }
+
+/** Children of a shadow root without the <style> elements Lit adds in jsdom (no adoptedStyleSheets). */
+export function shadowChildren(element: Element): Element[] {
+  return Array.from(element.shadowRoot?.children ?? []).filter(
+    (child) => child.tagName !== 'STYLE'
+  );
+}
+
+/** Lets every pending promise callback run; needs real timers. */
+export function flushPromises(): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, 0));
+}
+
+/** Changes an entity added through the mock (also via `addSolsticeHubCalendar`) like HA does. */
+export function setEntityState(
+  mock: HomeAssistantMock,
+  entityId: string,
+  state: string,
+  attributes?: Record<string, unknown>
+): void {
+  const entity = mock.hass.states[entityId] as MockEntity | undefined;
+  if (!entity) {
+    throw new Error(`setEntityState: unknown entity ${entityId}`);
+  }
+  entity.setState(state, attributes);
+}

@@ -15,6 +15,18 @@ const EN = {
   'sentence.next.summer': 'Next comes summer.',
   'sentence.next.autumn': 'Next comes autumn.',
   'sentence.next.winter': 'Next comes winter.',
+  'warning.entity_not_found': 'Entity not available: {entity}',
+  'warning.entity_unavailable': '{entity} is currently unavailable',
+  'warning.invalid_state': '{entity} has no season state (spring, summer, autumn, winter)',
+  'editor.entity': 'Season entity',
+  'editor.entity_helper':
+    'Sensor whose state is spring, summer, autumn or winter (SolsticeHub: Current season)',
+  'editor.show_progress': 'Show progress as fill',
+  'editor.show_percent': 'Show percentage',
+  'editor.show_sentence': 'Show sentence below the wheel',
+  'editor.colors': 'Colors',
+  'editor.yaml_only':
+    'Custom sources for progress and dates (progress, seasons) and the icons (icons) can only be set in YAML.',
 } as const;
 
 export type TranslationKey = keyof typeof EN;
@@ -34,6 +46,19 @@ const DE: Record<TranslationKey, string> = {
   'sentence.next.summer': 'Danach kommt der Sommer.',
   'sentence.next.autumn': 'Danach kommt der Herbst.',
   'sentence.next.winter': 'Danach kommt der Winter.',
+  'warning.entity_not_found': 'Entität nicht verfügbar: {entity}',
+  'warning.entity_unavailable': '{entity} ist zurzeit nicht verfügbar',
+  'warning.invalid_state':
+    '{entity} hat keinen Jahreszeiten-Zustand (spring, summer, autumn, winter)',
+  'editor.entity': 'Jahreszeit-Entität',
+  'editor.entity_helper':
+    'Sensor mit dem Zustand spring, summer, autumn oder winter (SolsticeHub: Aktuelle Jahreszeit)',
+  'editor.show_progress': 'Fortschritt als Füllung anzeigen',
+  'editor.show_percent': 'Prozentzahl anzeigen',
+  'editor.show_sentence': 'Satz unter dem Kreis anzeigen',
+  'editor.colors': 'Farben',
+  'editor.yaml_only':
+    'Eigene Quellen für Fortschritt und Termine (progress, seasons) und die Symbole (icons) lassen sich nur im YAML einstellen.',
 };
 
 export const TRANSLATION_KEYS = Object.keys(EN) as TranslationKey[];

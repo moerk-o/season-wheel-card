@@ -1,13 +1,46 @@
 import {
   CARD_ENTRY,
+  REFRESH_INTERVAL_MS,
   SeasonWheelCard,
+  colorOverrideCss,
   registerCustomCard,
   type CustomCardEntry,
 } from '../../src/season-wheel-card';
 import { SeasonWheelCardEditor } from '../../src/editor';
-import { HomeAssistantMock } from '../helpers';
+import type { HomeAssistant } from '../../src/hass-types';
+import { DEFAULT_COLORS } from '../../src/types';
+import {
+  HomeAssistantMock,
+  addSolsticeHubCalendar,
+  flushPromises,
+  setEntityState,
+  shadowChildren,
+  type LovelaceCardElement,
+} from '../helpers';
 
 const ENTITY = 'sensor.four_seasons_astronomical_current_season';
+const TYPE = 'custom:season-wheel-card';
+
+/** The card with the parts of its API the tests call; `render` is protected in the class. */
+type CardUnderTest = LovelaceCardElement & SeasonWheelCard & { render(): unknown };
+
+async function renderCard(
+  mock: HomeAssistantMock,
+  config: Record<string, unknown> = {}
+): Promise<CardUnderTest> {
+  const card = mock.addCard(TYPE, { type: TYPE, entity: ENTITY, ...config }) as CardUnderTest;
+  await card.updateComplete;
+  return card;
+}
+
+function query(card: Element, selector: string): Element | null {
+  return card.shadowRoot?.querySelector(selector) ?? null;
+}
+
+function setLanguage(mock: HomeAssistantMock, language: string): void {
+  mock.hass.language = language;
+  mock.hass.locale = { language };
+}
 
 describe('card registration', () => {
   test('loading the module defines the card and editor elements', () => {
@@ -43,38 +76,14 @@ describe('card registration', () => {
   });
 });
 
-describe('season-wheel-card element', () => {
-  test('renders an ha-card as outermost element of the shadow root', async () => {
-    const hass = new HomeAssistantMock();
-    hass.addEntity(ENTITY, 'autumn', { season_progress: 75.3 });
-    const card = hass.addCard('custom:season-wheel-card', { entity: ENTITY });
-    await card.updateComplete;
-
-    const children = Array.from(card.shadowRoot?.children ?? []).filter(
-      (child) => child.tagName !== 'STYLE'
-    );
-    expect(children.map((child) => child.tagName)).toEqual(['HA-CARD']);
-    expect(card.shadowRoot?.querySelector('ha-card .placeholder')?.textContent).toBe(
-      'Season Wheel Card'
-    );
-  });
-
-  test('renders without any style attribute', async () => {
-    const hass = new HomeAssistantMock();
-    const card = hass.addCard('custom:season-wheel-card', { entity: ENTITY });
-    await card.updateComplete;
-    expect(card.shadowRoot?.querySelector('[style]')).toBeNull();
-  });
-
+describe('card API', () => {
   test('setConfig throws a readable error when entity is missing', () => {
     const card = document.createElement('season-wheel-card');
-    expect(() => card.setConfig({ type: 'custom:season-wheel-card' })).toThrow(
-      "the option 'entity' is required"
-    );
+    expect(() => card.setConfig({ type: TYPE })).toThrow("the option 'entity' is required");
   });
 
-  test('getCardSize returns a positive size suggestion', () => {
-    expect(document.createElement('season-wheel-card').getCardSize()).toBeGreaterThan(0);
+  test('getCardSize suggests 7 rows', () => {
+    expect(document.createElement('season-wheel-card').getCardSize()).toBe(7);
   });
 
   test('getGridOptions suggests full width and automatic height', () => {
@@ -93,5 +102,463 @@ describe('season-wheel-card element', () => {
     const stub = SeasonWheelCard.getStubConfig();
     expect(stub).toEqual({ entity: '' });
     expect(() => document.createElement('season-wheel-card').setConfig(stub)).not.toThrow();
+  });
+});
+
+describe('rendering the wheel', () => {
+  test('ha-card is the outermost element and holds the svg with the autumn classes', async () => {
+    const mock = new HomeAssistantMock();
+    addSolsticeHubCalendar(mock);
+    const card = await renderCard(mock);
+
+    expect(shadowChildren(card).map((child) => child.tagName)).toEqual(['HA-CARD']);
+    const svg = query(card, 'ha-card > svg.wheel');
+    expect(svg).not.toBeNull();
+    expect(svg?.querySelector('.slice.current.autumn')).not.toBeNull();
+    expect(svg?.querySelector('.slice.progress.autumn')).not.toBeNull();
+    expect(svg?.querySelector('.slice.previous.summer')).not.toBeNull();
+    expect(svg?.querySelector('.slice.next.winter')).not.toBeNull();
+    expect(svg?.querySelector('.slice.hidden.spring')).not.toBeNull();
+    expect(svg?.querySelector('.text.current .percent')?.textContent).toBe('75%');
+  });
+
+  test('the sentence is plain HTML after the svg, in english by default', async () => {
+    const mock = new HomeAssistantMock();
+    addSolsticeHubCalendar(mock);
+    const card = await renderCard(mock);
+
+    const sentence = query(card, 'ha-card > .sentence');
+    expect(sentence?.tagName).toBe('DIV');
+    expect(sentence?.previousElementSibling?.tagName.toLowerCase()).toBe('svg');
+    expect(sentence?.textContent).toBe(
+      'It is Autumn, from 09/23/2026 to 12/21/2026.Next comes winter.'
+    );
+    expect(sentence?.querySelector('span.sentence-next')?.textContent).toBe('Next comes winter.');
+  });
+
+  test('the sentence follows the german HA language', async () => {
+    const mock = new HomeAssistantMock();
+    setLanguage(mock, 'de');
+    addSolsticeHubCalendar(mock);
+    const card = await renderCard(mock);
+
+    const sentence = query(card, '.sentence');
+    expect(sentence?.textContent).toBe(
+      'Es ist Herbst, vom 23.09.2026 bis 21.12.2026.Danach kommt der Winter.'
+    );
+    expect(query(card, '.sentence-next')?.textContent).toBe('Danach kommt der Winter.');
+    expect(query(card, '.text.current .name')?.textContent).toBe('Herbst');
+  });
+
+  test('show_sentence: false removes the sentence and keeps the wheel', async () => {
+    const mock = new HomeAssistantMock();
+    addSolsticeHubCalendar(mock);
+    const card = await renderCard(mock, { show_sentence: false });
+
+    expect(query(card, '.sentence')).toBeNull();
+    expect(query(card, 'svg.wheel')).not.toBeNull();
+  });
+
+  test('show_percent and show_progress reach the wheel', async () => {
+    const mock = new HomeAssistantMock();
+    addSolsticeHubCalendar(mock);
+    const card = await renderCard(mock, { show_percent: false, show_progress: false });
+
+    expect(query(card, '.percent')).toBeNull();
+    expect(query(card, '.slice.progress')).toBeNull();
+    expect(query(card, '.slice.current.solid')).not.toBeNull();
+  });
+
+  test('no element in the shadow root has a style attribute (appendix D, rule 6)', async () => {
+    const mock = new HomeAssistantMock();
+    addSolsticeHubCalendar(mock);
+    const card = await renderCard(mock, { colors: { winter: '#74b9ff' } });
+
+    expect(query(card, 'svg.wheel')).not.toBeNull();
+    expect(query(card, '[style]')).toBeNull();
+  });
+});
+
+describe('colour option', () => {
+  test('default colours add no stylesheet', async () => {
+    const mock = new HomeAssistantMock();
+    addSolsticeHubCalendar(mock);
+    const card = await renderCard(mock, { colors: { ...DEFAULT_COLORS } });
+
+    expect(query(card, 'ha-card style')).toBeNull();
+  });
+
+  test('only the differing colours are written into a stylesheet inside ha-card', async () => {
+    const mock = new HomeAssistantMock();
+    addSolsticeHubCalendar(mock);
+    const card = await renderCard(mock, {
+      colors: { spring: DEFAULT_COLORS.spring, winter: '#74b9ff', autumn: ' orange ' },
+    });
+
+    const style = query(card, 'ha-card > style');
+    expect(style?.textContent).toBe(
+      'ha-card { --season-wheel-color-autumn: orange; --season-wheel-color-winter: #74b9ff; }'
+    );
+    expect(style?.nextElementSibling?.tagName.toLowerCase()).toBe('svg');
+  });
+
+  test.each([
+    ['a semicolon', 'red; background: url(x)'],
+    ['a closing brace', 'red } ha-card { display: none'],
+    ['an opening brace', 'red { x'],
+    ['only whitespace', '   '],
+  ])('a colour with %s is dropped', async (_label, value) => {
+    const mock = new HomeAssistantMock();
+    addSolsticeHubCalendar(mock);
+    const card = await renderCard(mock, { colors: { summer: value, spring: 'lime' } });
+
+    expect(query(card, 'ha-card > style')?.textContent).toBe(
+      'ha-card { --season-wheel-color-spring: lime; }'
+    );
+  });
+
+  test('colorOverrideCss is empty when every colour is dropped or default', () => {
+    expect(colorOverrideCss({ ...DEFAULT_COLORS, autumn: 'x;y' })).toBe('');
+  });
+});
+
+describe('warnings', () => {
+  test('without hass the card renders an empty ha-card', async () => {
+    const card = document.createElement('season-wheel-card');
+    card.setConfig({ type: TYPE, entity: ENTITY });
+    document.body.appendChild(card);
+    await card.updateComplete;
+
+    expect(shadowChildren(card).map((child) => child.tagName)).toEqual(['HA-CARD']);
+    expect(query(card, 'ha-card')?.childElementCount).toBe(0);
+  });
+
+  test('without config the card renders an empty ha-card', async () => {
+    const { hass } = new HomeAssistantMock();
+    const card = document.createElement('season-wheel-card');
+    card.hass = hass;
+    document.body.appendChild(card);
+    await card.updateComplete;
+
+    expect(query(card, 'ha-card')?.childElementCount).toBe(0);
+  });
+
+  test.each([
+    [
+      'a missing entity',
+      undefined,
+      'ui.panel.lovelace.warning.entity_not_found',
+      'Entity not available: sensor.four_seasons_astronomical_current_season',
+    ],
+    [
+      'an unavailable entity',
+      'unavailable',
+      'ui.panel.lovelace.warning.entity_unavailable',
+      'sensor.four_seasons_astronomical_current_season is currently unavailable',
+    ],
+    [
+      'an unknown entity state',
+      'unknown',
+      'ui.panel.lovelace.warning.entity_unavailable',
+      'sensor.four_seasons_astronomical_current_season is currently unavailable',
+    ],
+  ])('%s shows the HA warning text', async (_label, state, key, fallback) => {
+    const mock = new HomeAssistantMock();
+    if (state !== undefined) {
+      mock.addEntity(ENTITY, state);
+    }
+    const localize = jest.fn((k: string, values: { entity: string }) => `HA ${k} ${values.entity}`);
+    mock.hass.localize = localize as HomeAssistant['localize'];
+    const card = await renderCard(mock);
+
+    const alert = query(card, 'ha-card > ha-alert.warning');
+    expect(alert?.getAttribute('alert-type')).toBe('warning');
+    expect(alert?.textContent).toBe(`HA ${key} ${ENTITY}`);
+    expect(localize).toHaveBeenCalledWith(key, { entity: ENTITY });
+    expect(query(card, 'svg')).toBeNull();
+
+    mock.hass = { ...mock.hass, localize: undefined };
+    card.hass = mock.hass;
+    await card.updateComplete;
+    expect(query(card, 'ha-alert')?.textContent).toBe(fallback);
+  });
+
+  test('an empty localize result falls back to the card text in german', async () => {
+    const mock = new HomeAssistantMock();
+    setLanguage(mock, 'de');
+    mock.addEntity(ENTITY, 'unavailable');
+    mock.hass.localize = jest.fn(() => '');
+    const card = await renderCard(mock);
+
+    expect(query(card, 'ha-alert')?.textContent).toBe(`${ENTITY} ist zurzeit nicht verfügbar`);
+  });
+
+  test('the empty stub entity shows the not-found warning', async () => {
+    const mock = new HomeAssistantMock();
+    mock.hass.localize = undefined;
+    setLanguage(mock, 'de');
+    const card = await renderCard(mock, { entity: '' });
+
+    expect(query(card, 'ha-alert')?.textContent).toBe('Entität nicht verfügbar: ');
+  });
+
+  test.each([
+    [
+      'en',
+      'sensor.four_seasons_astronomical_current_season has no season state (spring, summer, autumn, winter)',
+    ],
+    [
+      'de',
+      'sensor.four_seasons_astronomical_current_season hat keinen Jahreszeiten-Zustand (spring, summer, autumn, winter)',
+    ],
+  ])(
+    'an invalid state shows the card text in %s, with or without localize',
+    async (language, text) => {
+      const mock = new HomeAssistantMock();
+      setLanguage(mock, language);
+      mock.addEntity(ENTITY, 'monsoon');
+      const card = await renderCard(mock);
+      expect(query(card, 'ha-alert.warning')?.textContent).toBe(text);
+      expect(mock.hass.localize).not.toHaveBeenCalled();
+
+      card.hass = { ...mock.hass, localize: undefined };
+      await card.updateComplete;
+      expect(query(card, 'ha-alert.warning')?.textContent).toBe(text);
+    }
+  );
+});
+
+describe('updates only when an involved entity changed', () => {
+  const OVERRIDES = {
+    progress: { entity: 'sensor.progress' },
+    seasons: {
+      spring: { next_start: { entity: 'sensor.spring_start' } },
+      summer: { last_start: { entity: 'sensor.summer_last', attribute: 'start' } },
+    },
+  };
+
+  async function setup(config: Record<string, unknown> = {}): Promise<{
+    mock: HomeAssistantMock;
+    card: CardUnderTest;
+    render: jest.SpyInstance;
+  }> {
+    const mock = new HomeAssistantMock();
+    addSolsticeHubCalendar(mock);
+    mock.addEntity('sensor.unrelated', 'on');
+    mock.addEntity('sensor.progress', '10');
+    mock.addEntity('sensor.spring_start', '2027-03-20');
+    mock.addEntity('sensor.summer_last', 'x', { start: '2026-06-21' });
+    const card = await renderCard(mock, config);
+    const render = jest.spyOn(card, 'render');
+    return { mock, card, render };
+  }
+
+  test('a change of an uninvolved entity does not re-render', async () => {
+    const { mock, card, render } = await setup(OVERRIDES);
+    setEntityState(mock, 'sensor.unrelated', 'off');
+    await card.updateComplete;
+    expect(render).not.toHaveBeenCalled();
+  });
+
+  test('a new hass object without any change does not re-render', async () => {
+    const { mock, card, render } = await setup();
+    card.hass = { ...mock.hass };
+    await card.updateComplete;
+    expect(render).not.toHaveBeenCalled();
+  });
+
+  test('a change of the season entity re-renders the wheel', async () => {
+    const { mock, card, render } = await setup();
+    setEntityState(mock, ENTITY, 'winter');
+    await card.updateComplete;
+    expect(render).toHaveBeenCalledTimes(1);
+    expect(query(card, '.slice.current.winter')).not.toBeNull();
+  });
+
+  test('a change of a discovered SolsticeHub date sensor re-renders', async () => {
+    const { mock, card, render } = await setup();
+    setEntityState(
+      mock,
+      'sensor.four_seasons_astronomical_winter_solstice',
+      '2026-12-22T00:00:00Z'
+    );
+    await card.updateComplete;
+    expect(render).toHaveBeenCalledTimes(1);
+  });
+
+  test.each([
+    ['the progress source', 'sensor.progress', '20'],
+    ['a next_start source', 'sensor.spring_start', '2027-03-21'],
+    ['a last_start source', 'sensor.summer_last', 'y'],
+  ])('a change of %s from the YAML options re-renders', async (_label, entityId, state) => {
+    const { mock, card, render } = await setup(OVERRIDES);
+    setEntityState(mock, entityId, state);
+    await card.updateComplete;
+    expect(render).toHaveBeenCalledTimes(1);
+  });
+
+  test.each([
+    ['language', (hass: HomeAssistant): HomeAssistant => ({ ...hass, language: 'de' })],
+    ['locale', (hass: HomeAssistant): HomeAssistant => ({ ...hass, locale: { language: 'en' } })],
+    [
+      'entities',
+      (hass: HomeAssistant): HomeAssistant => ({ ...hass, entities: { ...hass.entities } }),
+    ],
+    [
+      'localize',
+      (hass: HomeAssistant): HomeAssistant => ({ ...hass, localize: (key: string) => key }),
+    ],
+    [
+      'formatEntityState',
+      (hass: HomeAssistant): HomeAssistant => ({ ...hass, formatEntityState: () => 'Herbst' }),
+    ],
+  ])('a new %s re-renders', async (_label, change) => {
+    const { mock, card, render } = await setup();
+    card.hass = change(mock.hass);
+    await card.updateComplete;
+    expect(render).toHaveBeenCalledTimes(1);
+  });
+
+  test('a new config re-renders', async () => {
+    const { card, render } = await setup();
+    card.setConfig({ type: TYPE, entity: ENTITY, show_sentence: false });
+    await card.updateComplete;
+    expect(render).toHaveBeenCalledTimes(1);
+    expect(query(card, '.sentence')).toBeNull();
+  });
+
+  test('the first hass after a render without hass renders', async () => {
+    const mock = new HomeAssistantMock();
+    addSolsticeHubCalendar(mock);
+    const card = document.createElement('season-wheel-card');
+    card.setConfig({ type: TYPE, entity: ENTITY });
+    document.body.appendChild(card);
+    await card.updateComplete;
+    expect(query(card, 'svg')).toBeNull();
+
+    card.hass = mock.hass;
+    await card.updateComplete;
+    expect(query(card, 'svg.wheel')).not.toBeNull();
+
+    card.hass = undefined;
+    await card.updateComplete;
+    expect(query(card, 'ha-card')?.childElementCount).toBe(0);
+  });
+
+  test('a hass change without config renders', async () => {
+    const mock = new HomeAssistantMock();
+    const card = document.createElement('season-wheel-card') as CardUnderTest;
+    card.hass = mock.hass;
+    document.body.appendChild(card);
+    await card.updateComplete;
+    const render = jest.spyOn(card, 'render');
+
+    card.hass = { ...mock.hass };
+    await card.updateComplete;
+    expect(render).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('hourly refresh', () => {
+  beforeEach(() => {
+    jest.useFakeTimers({ doNotFake: ['queueMicrotask', 'nextTick'] });
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  test('requests an update every 60 minutes while connected and stops when disconnected', async () => {
+    const mock = new HomeAssistantMock();
+    addSolsticeHubCalendar(mock);
+    const card = await renderCard(mock);
+    const requestUpdate = jest.spyOn(card, 'requestUpdate');
+
+    expect(REFRESH_INTERVAL_MS).toBe(60 * 60 * 1000);
+    jest.advanceTimersByTime(REFRESH_INTERVAL_MS - 1);
+    expect(requestUpdate).not.toHaveBeenCalled();
+    jest.advanceTimersByTime(1);
+    expect(requestUpdate).toHaveBeenCalledTimes(1);
+    jest.advanceTimersByTime(REFRESH_INTERVAL_MS);
+    expect(requestUpdate).toHaveBeenCalledTimes(2);
+
+    card.remove();
+    jest.advanceTimersByTime(3 * REFRESH_INTERVAL_MS);
+    expect(requestUpdate).toHaveBeenCalledTimes(2);
+  });
+
+  test('the refresh re-renders, so progress computed from the dates moves on', async () => {
+    jest.setSystemTime(new Date('2026-11-07T12:00:00Z'));
+    const mock = new HomeAssistantMock();
+    addSolsticeHubCalendar(mock, { progress: undefined });
+    const card = await renderCard(mock);
+    const before = query(card, '.percent')?.textContent;
+
+    jest.setSystemTime(new Date('2026-12-07T12:00:00Z'));
+    jest.advanceTimersByTime(REFRESH_INTERVAL_MS);
+    await card.updateComplete;
+    expect(query(card, '.percent')?.textContent).not.toBe(before);
+  });
+});
+
+/** Stands in for card-mod 3, which offers applyToElement as a static method of its element. */
+class FakeCardMod extends HTMLElement {
+  static applyToElement?: jest.Mock = jest.fn();
+}
+
+describe('card-mod', () => {
+  const CARD_MOD = { style: 'ha-card { background: none; }' };
+
+  beforeEach(() => {
+    FakeCardMod.applyToElement = jest.fn();
+  });
+
+  test('waits for card-mod and applies the raw config once', async () => {
+    const mock = new HomeAssistantMock();
+    addSolsticeHubCalendar(mock);
+    const config = { type: TYPE, entity: ENTITY, card_mod: CARD_MOD };
+    const card = mock.addCard(TYPE, config);
+    await card.updateComplete;
+    // The card's own content is complete before card-mod is there (appendix D, rule 2).
+    expect(query(card, 'svg.wheel')).not.toBeNull();
+    expect(customElements.get('card-mod')).toBeUndefined();
+
+    customElements.define('card-mod', FakeCardMod);
+    await flushPromises();
+    expect(FakeCardMod.applyToElement).toHaveBeenCalledTimes(1);
+    expect(FakeCardMod.applyToElement).toHaveBeenCalledWith(
+      card,
+      'card',
+      CARD_MOD,
+      { config },
+      true,
+      'type-custom-season-wheel-card'
+    );
+    const [, , , variables] = FakeCardMod.applyToElement?.mock.calls[0] as unknown[];
+    expect((variables as { config: unknown }).config).toBe(config);
+
+    setEntityState(mock, ENTITY, 'winter');
+    card.setConfig({ ...config, show_sentence: false });
+    await card.updateComplete;
+    await flushPromises();
+    expect(FakeCardMod.applyToElement).toHaveBeenCalledTimes(1);
+  });
+
+  test('a config without card_mod does not call card-mod', async () => {
+    const mock = new HomeAssistantMock();
+    addSolsticeHubCalendar(mock);
+    const card = await renderCard(mock);
+    await flushPromises();
+    expect(card).toBeDefined();
+    expect(FakeCardMod.applyToElement).not.toHaveBeenCalled();
+  });
+
+  test('a card-mod element without applyToElement is ignored', async () => {
+    FakeCardMod.applyToElement = undefined;
+    const mock = new HomeAssistantMock();
+    addSolsticeHubCalendar(mock);
+    const card = await renderCard(mock, { card_mod: CARD_MOD });
+    await flushPromises();
+    expect(query(card, 'svg.wheel')).not.toBeNull();
   });
 });
