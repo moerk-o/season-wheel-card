@@ -1,0 +1,26 @@
+# Interne Leitfäden (Symlinks) und KI-Dateien
+CLAUDE.md
+CLAUDE_GUIDE.md
+DOCUMENTATION_GUIDE.md
+GIT_WORKFLOW_GUIDE.md
+RELEASE_GUIDE.md
+TESTING_GUIDE.md
+
+# Interne Arbeitsdokumente
+docs/
+konzept.md
+prompt.md
+*_Konzept.md
+GUIDES_FEEDBACK.md
+entscheidungen.md
+mockup-jahreszeiten-rad.html
+mockup-herbst-75.png
+
+# Node (Lovelace Cards)
+node_modules/
+dist/
+coverage/
+*.log
+
+# Secrets
+.env
