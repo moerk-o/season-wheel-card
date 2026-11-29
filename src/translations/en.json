@@ -1,0 +1,44 @@
+{
+  "season": {
+    "spring": "Spring",
+    "summer": "Summer",
+    "autumn": "Autumn",
+    "winter": "Winter"
+  },
+  "until": "until",
+  "range": "{start} to {end}",
+  "sentence": {
+    "current": {
+      "spring": "It is spring, from {start} to {end}.",
+      "summer": "It is summer, from {start} to {end}.",
+      "autumn": "It is autumn, from {start} to {end}.",
+      "winter": "It is winter, from {start} to {end}."
+    },
+    "next": {
+      "spring": "Next comes spring.",
+      "summer": "Next comes summer.",
+      "autumn": "Next comes autumn.",
+      "winter": "Next comes winter."
+    }
+  },
+  "warning": {
+    "entity_not_found": "Entity not available: {entity}",
+    "entity_unavailable": "{entity} is currently unavailable",
+    "invalid_state": "{entity} has no season state (spring, summer, autumn, winter)"
+  },
+  "hint": {
+    "select_entity": "Select an entity that holds the current season."
+  },
+  "editor": {
+    "entity": "Season entity",
+    "entity_helper": "Sensor whose state is spring, summer, autumn or winter (SolsticeHub: Current season)",
+    "show_progress": "Show progress as fill",
+    "show_percent": "Show percentage",
+    "show_sentence": "Show sentence below the wheel",
+    "color_spring": "Spring colour",
+    "color_summer": "Summer colour",
+    "color_autumn": "Autumn colour",
+    "color_winter": "Winter colour",
+    "yaml_only": "Custom sources for progress and dates (progress, seasons) and the icons (icons) can only be set in YAML."
+  }
+}

@@ -7,7 +7,7 @@ import {
   type CustomCardEntry,
 } from '../../src/season-wheel-card';
 import { SeasonWheelCardEditor } from '../../src/editor';
-import type { HomeAssistant } from '../../src/hass-types';
+import type { HassEntityState, HomeAssistant } from '../../src/hass-types';
 import { DEFAULT_COLORS } from '../../src/types';
 import {
   HomeAssistantMock,
@@ -36,6 +36,26 @@ async function renderCard(
 function query(card: Element, selector: string): Element | null {
   return card.shadowRoot?.querySelector(selector) ?? null;
 }
+
+/** Season names as SolsticeHub's translations give them through formatEntityState. */
+const DUTCH_NAMES: Record<string, string> = {
+  spring: 'Lente',
+  summer: 'Zomer',
+  autumn: 'Herfst',
+  winter: 'Winter',
+};
+const GERMAN_NAMES: Record<string, string> = {
+  spring: 'Frühling',
+  summer: 'Sommer',
+  autumn: 'Herbst',
+  winter: 'Winter',
+};
+const FRENCH_NAMES: Record<string, string> = {
+  spring: 'Printemps',
+  summer: 'Été',
+  autumn: 'Automne',
+  winter: 'Hiver',
+};
 
 function setLanguage(mock: HomeAssistantMock, language: string): void {
   mock.hass.language = language;
@@ -204,7 +224,7 @@ describe('rendering the wheel', () => {
     expect(sentence?.tagName).toBe('DIV');
     expect(sentence?.previousElementSibling?.tagName.toLowerCase()).toBe('svg');
     expect(sentence?.textContent).toBe(
-      'It is Autumn, from 09/23/2026 to 12/21/2026. Next comes winter.'
+      'It is autumn, from 09/23/2026 to 12/21/2026. Next comes winter.'
     );
     expect(sentence?.querySelector('span.sentence-next')?.textContent).toBe('Next comes winter.');
   });
@@ -221,6 +241,62 @@ describe('rendering the wheel', () => {
     );
     expect(query(card, '.sentence-next')?.textContent).toBe('Danach kommt der Winter.');
     expect(query(card, '.text.current .name')?.textContent).toBe('Herbst');
+  });
+
+  test('the card follows the dutch HA language', async () => {
+    const mock = new HomeAssistantMock();
+    setLanguage(mock, 'nl');
+    addSolsticeHubCalendar(mock);
+    const card = await renderCard(mock);
+
+    expect(query(card, '.sentence')?.textContent).toBe(
+      'Het is herfst, van 23-09-2026 tot 21-12-2026. Daarna komt de winter.'
+    );
+    expect(query(card, '.sentence-next')?.textContent).toBe('Daarna komt de winter.');
+    expect(query(card, '.text.current .name')?.textContent).toBe('Herfst');
+    expect(query(card, 'svg.wheel')?.getAttribute('aria-label')).toBe(
+      'Het is herfst, van 23-09-2026 tot 21-12-2026.'
+    );
+  });
+
+  test.each([
+    [
+      'a dutch user keeps the dutch names from HA',
+      'nl',
+      DUTCH_NAMES,
+      ['Herfst', 'Zomer', 'Winter'],
+      'Het is herfst, van 23-09-2026 tot 21-12-2026. Daarna komt de winter.',
+    ],
+    [
+      'a german user keeps the german names from HA',
+      'de',
+      GERMAN_NAMES,
+      ['Herbst', 'Sommer', 'Winter'],
+      'Es ist Herbst, vom 23.09.2026 bis 21.12.2026. Danach kommt der Winter.',
+    ],
+    [
+      'a french user gets an entirely english card instead of french names',
+      'fr',
+      FRENCH_NAMES,
+      ['Autumn', 'Summer', 'Winter'],
+      'It is autumn, from 23/09/2026 to 21/12/2026. Next comes winter.',
+    ],
+  ])('%s', async (_label, language, names, wheelNames, sentence) => {
+    const mock = new HomeAssistantMock();
+    setLanguage(mock, language);
+    mock.hass.formatEntityState = jest.fn(
+      (stateObj: HassEntityState) => names[stateObj.state] ?? stateObj.state
+    );
+    addSolsticeHubCalendar(mock);
+    const card = await renderCard(mock);
+
+    expect(
+      ['current', 'previous', 'next'].map((slot) => query(card, `.text.${slot} .name`)?.textContent)
+    ).toEqual(wheelNames);
+    expect(query(card, '.sentence')?.textContent).toBe(sentence);
+    expect(query(card, 'svg.wheel')?.getAttribute('aria-label')).toBe(
+      sentence.replace(/ [^.]+\.$/, '')
+    );
   });
 
   test('without dates of the current season there is no sentence (konzept step 3)', async () => {
@@ -402,8 +478,24 @@ describe('warnings', () => {
   });
 
   test.each([
+    [undefined, `Entiteit niet beschikbaar: ${ENTITY}`],
+    ['unavailable', `${ENTITY} is momenteel niet beschikbaar`],
+  ])('without localize the state %s shows the dutch card text', async (state, text) => {
+    const mock = new HomeAssistantMock();
+    setLanguage(mock, 'nl');
+    if (state !== undefined) {
+      mock.addEntity(ENTITY, state);
+    }
+    mock.hass.localize = undefined;
+    const card = await renderCard(mock);
+
+    expect(query(card, 'ha-alert.warning')?.textContent).toBe(text);
+  });
+
+  test.each([
     ['de', 'Bitte eine Entität mit der aktuellen Jahreszeit auswählen.'],
     ['en', 'Select an entity that holds the current season.'],
+    ['nl', 'Kies een entiteit met het huidige seizoen.'],
   ])('the empty stub entity shows a hint in %s instead of a warning', async (language, text) => {
     const mock = new HomeAssistantMock();
     setLanguage(mock, language);
@@ -424,6 +516,10 @@ describe('warnings', () => {
     [
       'de',
       'sensor.four_seasons_astronomical_current_season hat keinen Jahreszeiten-Zustand (spring, summer, autumn, winter)',
+    ],
+    [
+      'nl',
+      'sensor.four_seasons_astronomical_current_season heeft geen seizoenstoestand (spring, summer, autumn, winter)',
     ],
   ])(
     'an invalid state shows the card text in %s, with or without localize',

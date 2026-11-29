@@ -43,6 +43,38 @@ function hassIn(language: string): HomeAssistantMock['hass'] {
   return new HomeAssistantMock(language).hass;
 }
 
+type Names = Record<SeasonId, string>;
+
+/** Names as Home Assistant's formatEntityState delivers them in the user's language. */
+const FRENCH_HA_NAMES: Names = {
+  spring: 'Printemps',
+  summer: 'Été',
+  autumn: 'Automne',
+  winter: 'Hiver',
+};
+
+// Marked, so the tests can tell HA's names from the card's own (equal) Dutch words.
+const DUTCH_HA_NAMES: Names = {
+  spring: 'Lente (HA)',
+  summer: 'Zomer (HA)',
+  autumn: 'Herfst (HA)',
+  winter: 'Winter (HA)',
+};
+
+function withNames(data: WheelData, names: Names): WheelData {
+  const named = (slot: WheelData['current']): WheelData['current'] => ({
+    ...slot,
+    name: names[slot.id],
+  });
+  return {
+    current: named(data.current),
+    previous: named(data.previous),
+    next: named(data.next),
+    hidden: named(data.hidden),
+    progress: data.progress,
+  };
+}
+
 describe('buildViewModel', () => {
   test('autumn in german gives the strings of the mockup', () => {
     const viewModel = buildViewModel(
@@ -92,6 +124,38 @@ describe('buildViewModel', () => {
     });
     expect(viewModel.previous.range).toBe('06/21 to 09/23');
     expect(viewModel.next.range).toBe('12/21 to 03/20');
+    expect(viewModel.label).toBe('It is autumn, from 09/23/2026 to 12/21/2026.');
+  });
+
+  test('autumn in dutch uses the dutch words and formats', () => {
+    const viewModel = buildViewModel(
+      withoutNames(onMockupDays(makeAutumnWheelData())),
+      makeConfig(),
+      hassIn('nl')
+    );
+    expect(viewModel).toEqual({
+      current: {
+        id: 'autumn',
+        icon: 'mdi:leaf',
+        name: 'Herfst',
+        percent: '75%',
+        start: '23-09-2026',
+        until: 'tot',
+        end: '21-12-2026',
+      },
+      previous: {
+        id: 'summer',
+        icon: 'mdi:white-balance-sunny',
+        name: 'Zomer',
+        range: '21-06 tot 23-09',
+      },
+      next: { id: 'winter', icon: 'mdi:snowflake', name: 'Winter', range: '21-12 tot 20-03' },
+      hidden: { id: 'spring' },
+      progress: 0.753,
+      label: 'Het is herfst, van 23-09-2026 tot 21-12-2026.',
+      showProgress: true,
+      showPercent: true,
+    });
   });
 
   test('names provided by HA win over the card words', () => {
@@ -101,6 +165,41 @@ describe('buildViewModel', () => {
     expect(viewModel.current.name).toBe('Herbst (astronomisch)');
     expect(viewModel.previous.name).toBe('Summer');
     expect(viewModel.next.name).toBe('Winter');
+  });
+
+  test('a dutch user gets the dutch names from HA', () => {
+    const data = withNames(onMockupDays(makeAutumnWheelData()), DUTCH_HA_NAMES);
+    const viewModel = buildViewModel(data, makeConfig(), hassIn('nl-BE'));
+    expect(viewModel.current.name).toBe('Herfst (HA)');
+    expect(viewModel.previous.name).toBe('Zomer (HA)');
+    expect(viewModel.next.name).toBe('Winter (HA)');
+    // Dates follow the user's language with its region: Belgian Dutch writes 23/09/2026.
+    expect(viewModel.label).toBe('Het is herfst, van 23/09/2026 tot 21/12/2026.');
+  });
+
+  test.each(['fr', 'fr-CA', 'pt-BR', 'it'])(
+    'a user of the unsupported language "%s" gets an entirely english card',
+    (language) => {
+      const data = withNames(onMockupDays(makeAutumnWheelData()), FRENCH_HA_NAMES);
+      const viewModel = buildViewModel(data, makeConfig(), hassIn(language));
+      expect(viewModel.current.name).toBe('Autumn');
+      expect(viewModel.previous.name).toBe('Summer');
+      expect(viewModel.next.name).toBe('Winter');
+      expect(viewModel.current.until).toBe('until');
+      expect(viewModel.label).toMatch(/^It is autumn, from \S+ to \S+\.$/);
+    }
+  );
+
+  test('a french user without dates gets the english name in the label', () => {
+    const data = withNames(makeAutumnWheelData(), FRENCH_HA_NAMES);
+    delete data.current.end;
+    expect(buildViewModel(data, makeConfig(), hassIn('fr')).label).toBe(`Autumn, 75${NBSP}%`);
+  });
+
+  test('an english user with a region gets the names from HA', () => {
+    const data = makeAutumnWheelData();
+    data.current.name = 'Fall';
+    expect(buildViewModel(data, makeConfig(), hassIn('en-US')).current.name).toBe('Fall');
   });
 
   test('empty names fall back per slot to the card words', () => {
@@ -233,7 +332,7 @@ describe('buildViewModel: accessible label', () => {
   test('with both dates the label is the main sentence', () => {
     const data = onMockupDays(makeAutumnWheelData());
     const viewModel = buildViewModel(data, makeConfig(), hassIn('en'));
-    expect(viewModel.label).toBe('It is Autumn, from 09/23/2026 to 12/21/2026.');
+    expect(viewModel.label).toBe('It is autumn, from 09/23/2026 to 12/21/2026.');
     expect(viewModel.label).toBe(buildSentence(dated(data), hassIn('en')).main);
   });
 
@@ -269,20 +368,35 @@ describe('buildSentence', () => {
     });
   });
 
-  test('english sentence with dates and the HA name', () => {
+  test('english sentence with dates keeps the season in lower case', () => {
     expect(buildSentence(dated(onMockupDays(makeAutumnWheelData())), hassIn('en'))).toEqual({
-      main: 'It is Autumn, from 09/23/2026 to 12/21/2026.',
+      main: 'It is autumn, from 09/23/2026 to 12/21/2026.',
       next: 'Next comes winter.',
     });
   });
 
-  test('the HA name is used in the main sentence, the card words in the next sentence', () => {
+  test('dutch sentence with dates', () => {
+    expect(buildSentence(dated(onMockupDays(makeAutumnWheelData())), hassIn('nl'))).toEqual({
+      main: 'Het is herfst, van 23-09-2026 tot 21-12-2026.',
+      next: 'Daarna komt de winter.',
+    });
+  });
+
+  test('the sentence is a whole translation and uses no name from HA', () => {
     const data = onMockupDays(makeAutumnWheelData());
     data.current.name = 'Herbstzeit';
     data.next.name = 'Winterzeit';
     expect(buildSentence(dated(data), hassIn('de'))).toEqual({
-      main: 'Es ist Herbstzeit, vom 23.09.2026 bis 21.12.2026.',
+      main: 'Es ist Herbst, vom 23.09.2026 bis 21.12.2026.',
       next: 'Danach kommt der Winter.',
+    });
+  });
+
+  test('a french user with french HA names gets the english sentence', () => {
+    const data = withNames(onMockupDays(makeAutumnWheelData()), FRENCH_HA_NAMES);
+    expect(buildSentence(dated(data), hassIn('fr'))).toEqual({
+      main: 'It is autumn, from 23/09/2026 to 21/12/2026.',
+      next: 'Next comes winter.',
     });
   });
 
@@ -300,7 +414,39 @@ describe('buildSentence', () => {
     expect(hasCurrentPeriod(makeAutumnWheelData())).toBe(true);
   });
 
-  const NEXT: Record<'de' | 'en', Record<SeasonId, string>> = {
+  const CURRENT: Record<'de' | 'en' | 'nl', Record<SeasonId, string>> = {
+    de: {
+      spring: 'Es ist Frühling, vom 23.09.2026 bis 21.12.2026.',
+      summer: 'Es ist Sommer, vom 23.09.2026 bis 21.12.2026.',
+      autumn: 'Es ist Herbst, vom 23.09.2026 bis 21.12.2026.',
+      winter: 'Es ist Winter, vom 23.09.2026 bis 21.12.2026.',
+    },
+    en: {
+      spring: 'It is spring, from 09/23/2026 to 12/21/2026.',
+      summer: 'It is summer, from 09/23/2026 to 12/21/2026.',
+      autumn: 'It is autumn, from 09/23/2026 to 12/21/2026.',
+      winter: 'It is winter, from 09/23/2026 to 12/21/2026.',
+    },
+    nl: {
+      spring: 'Het is lente, van 23-09-2026 tot 21-12-2026.',
+      summer: 'Het is zomer, van 23-09-2026 tot 21-12-2026.',
+      autumn: 'Het is herfst, van 23-09-2026 tot 21-12-2026.',
+      winter: 'Het is winter, van 23-09-2026 tot 21-12-2026.',
+    },
+  };
+
+  test.each(
+    (['de', 'en', 'nl'] as const).flatMap((language) =>
+      SEASON_ORDER.map((id) => [language, id] as const)
+    )
+  )('in %s the main sentence for %s is the whole sentence of that season', (language, id) => {
+    const data = onMockupDays(makeAutumnWheelData());
+    data.current = { ...data.current, id, name: 'ignored HA name' };
+    expect(buildSentence(dated(data), hassIn(language)).main).toBe(CURRENT[language][id]);
+    expect(buildViewModel(data, makeConfig(), hassIn(language)).label).toBe(CURRENT[language][id]);
+  });
+
+  const NEXT: Record<'de' | 'en' | 'nl', Record<SeasonId, string>> = {
     de: {
       spring: 'Danach kommt der Frühling.',
       summer: 'Danach kommt der Sommer.',
@@ -313,10 +459,18 @@ describe('buildSentence', () => {
       autumn: 'Next comes autumn.',
       winter: 'Next comes winter.',
     },
+    nl: {
+      spring: 'Daarna komt de lente.',
+      summer: 'Daarna komt de zomer.',
+      autumn: 'Daarna komt de herfst.',
+      winter: 'Daarna komt de winter.',
+    },
   };
 
   test.each(
-    (['de', 'en'] as const).flatMap((language) => SEASON_ORDER.map((id) => [language, id] as const))
+    (['de', 'en', 'nl'] as const).flatMap((language) =>
+      SEASON_ORDER.map((id) => [language, id] as const)
+    )
   )('in %s the next sentence for %s uses the full phrase', (language, id) => {
     const data = makeAutumnWheelData();
     data.next = { ...data.next, id, name: 'ignored HA name' };

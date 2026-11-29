@@ -162,6 +162,21 @@ describe('editor rendering', () => {
       'Sensor mit dem Zustand spring, summer, autumn oder winter (SolsticeHub: Aktuelle Jahreszeit)',
       'Eigene Quellen für Fortschritt und Termine (progress, seasons) und die Symbole (icons) lassen sich nur im YAML einstellen.',
     ],
+    [
+      'nl',
+      [
+        'Seizoensentiteit',
+        'Voortgang als vulling tonen',
+        'Percentage tonen',
+        'Zin onder het wiel tonen',
+        'Kleur lente',
+        'Kleur zomer',
+        'Kleur herfst',
+        'Kleur winter',
+      ],
+      'Sensor met de toestand spring, summer, autumn of winter (SolsticeHub: Huidig seizoen)',
+      'Eigen bronnen voor voortgang en data (progress, seasons) en de pictogrammen (icons) kunnen alleen in YAML worden ingesteld.',
+    ],
   ])('labels, helpers and the YAML note in %s', async (language, labels, helper, note) => {
     const { editor, form } = await renderEditor(baseConfig(), language);
     expect(FORM_SCHEMA.map((field) => form.computeLabel(field))).toEqual(labels);

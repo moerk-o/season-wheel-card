@@ -49,7 +49,8 @@ function seasonName(hass: HomeAssistant, stateObj: HassEntityState, id: SeasonId
     stateObj.state === id ? stateObj : { ...stateObj, state: id }
   );
   // Without a translation HA hands back the raw state unchanged; a translation differs at least in
-  // capitalisation. The i18n layer fills an empty name with its own text.
+  // capitalisation. The i18n layer fills an empty name with its own text, and uses its own text
+  // instead of this name when the card has no translation for the user's language.
   return typeof name === 'string' && name !== id ? name : '';
 }
 

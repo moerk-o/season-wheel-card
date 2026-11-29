@@ -1,0 +1,44 @@
+{
+  "season": {
+    "spring": "Frühling",
+    "summer": "Sommer",
+    "autumn": "Herbst",
+    "winter": "Winter"
+  },
+  "until": "bis",
+  "range": "{start} bis {end}",
+  "sentence": {
+    "current": {
+      "spring": "Es ist Frühling, vom {start} bis {end}.",
+      "summer": "Es ist Sommer, vom {start} bis {end}.",
+      "autumn": "Es ist Herbst, vom {start} bis {end}.",
+      "winter": "Es ist Winter, vom {start} bis {end}."
+    },
+    "next": {
+      "spring": "Danach kommt der Frühling.",
+      "summer": "Danach kommt der Sommer.",
+      "autumn": "Danach kommt der Herbst.",
+      "winter": "Danach kommt der Winter."
+    }
+  },
+  "warning": {
+    "entity_not_found": "Entität nicht verfügbar: {entity}",
+    "entity_unavailable": "{entity} ist zurzeit nicht verfügbar",
+    "invalid_state": "{entity} hat keinen Jahreszeiten-Zustand (spring, summer, autumn, winter)"
+  },
+  "hint": {
+    "select_entity": "Bitte eine Entität mit der aktuellen Jahreszeit auswählen."
+  },
+  "editor": {
+    "entity": "Jahreszeit-Entität",
+    "entity_helper": "Sensor mit dem Zustand spring, summer, autumn oder winter (SolsticeHub: Aktuelle Jahreszeit)",
+    "show_progress": "Fortschritt als Füllung anzeigen",
+    "show_percent": "Prozentzahl anzeigen",
+    "show_sentence": "Satz unter dem Kreis anzeigen",
+    "color_spring": "Farbe Frühling",
+    "color_summer": "Farbe Sommer",
+    "color_autumn": "Farbe Herbst",
+    "color_winter": "Farbe Winter",
+    "yaml_only": "Eigene Quellen für Fortschritt und Termine (progress, seasons) und die Symbole (icons) lassen sich nur im YAML einstellen."
+  }
+}

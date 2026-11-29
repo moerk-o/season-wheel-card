@@ -7,7 +7,7 @@
 - **Colours and icons**: `colors` and `icons` set the colour and the icon per season
 - **Visual editor**: Season entity, the three display switches and the four season colours
 - **card-mod styling**: Documented CSS variables (`--season-wheel-*`) and class names; works with `card_mod: style:` directly on the card, including fixed heights
-- **Languages**: German and English texts; dates follow the Home Assistant language and date format setting
+- **Languages**: German, English and Dutch texts, translations in one JSON file per language; dates follow the Home Assistant language and date format setting
 
 ### 📝 Documentation
 

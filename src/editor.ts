@@ -1,7 +1,7 @@
 import { LitElement, css, html, nothing, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import type { HomeAssistant } from './hass-types.js';
-import { pickLocale, t, type Locale } from './i18n/translations.js';
+import { setupLocalize, type LocalizeFunc, type TranslationKey } from './i18n/localize.js';
 import {
   DEFAULT_COLORS,
   SEASON_ORDER,
@@ -40,13 +40,15 @@ export const FORM_SCHEMA: readonly FormSchemaField[] = [
   ...SEASON_ORDER.map((id) => ({ name: colorKey(id), selector: { color_rgb: {} } })),
 ];
 
-const LABEL_KEYS: ReadonlyMap<string, string> = new Map<string, string>([
+const LABEL_KEYS: ReadonlyMap<string, TranslationKey> = new Map<string, TranslationKey>([
   ['entity', 'editor.entity'],
-  ...SWITCHES.map((name): [string, string] => [name, `editor.${name}`]),
-  ...SEASON_ORDER.map((id): [string, string] => [colorKey(id), `editor.color_${id}`]),
+  ...SWITCHES.map((name): [string, TranslationKey] => [name, `editor.${name}`]),
+  ...SEASON_ORDER.map((id): [string, TranslationKey] => [colorKey(id), `editor.color_${id}`]),
 ]);
 
-const HELPER_KEYS: ReadonlyMap<string, string> = new Map([['entity', 'editor.entity_helper']]);
+const HELPER_KEYS: ReadonlyMap<string, TranslationKey> = new Map<string, TranslationKey>([
+  ['entity', 'editor.entity_helper'],
+]);
 
 const HEX_COLOR = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i;
 
@@ -150,18 +152,19 @@ export class SeasonWheelCardEditor extends LitElement {
     this._config = config;
   }
 
-  private get _locale(): Locale {
-    return this.hass ? pickLocale(this.hass) : 'en';
+  /** Without hass (not yet set by the dialog) the texts are English. */
+  private get _localize(): LocalizeFunc {
+    return setupLocalize(this.hass);
   }
 
   private readonly _computeLabel = (field: { name: string }): string => {
     const key = LABEL_KEYS.get(field.name);
-    return key ? t(this._locale, key) : field.name;
+    return key ? this._localize(key) : field.name;
   };
 
   private readonly _computeHelper = (field: { name: string }): string | undefined => {
     const key = HELPER_KEYS.get(field.name);
-    return key ? t(this._locale, key) : undefined;
+    return key ? this._localize(key) : undefined;
   };
 
   protected render(): TemplateResult | typeof nothing {
@@ -178,7 +181,7 @@ export class SeasonWheelCardEditor extends LitElement {
         @value-changed=${(ev: CustomEvent<{ value: Record<string, unknown> }>): void =>
           this._valueChanged(config, ev)}
       ></ha-form>
-      <p class="note">${t(this._locale, 'editor.yaml_only')}</p>`;
+      <p class="note">${this._localize('editor.yaml_only')}</p>`;
   }
 
   private _valueChanged(

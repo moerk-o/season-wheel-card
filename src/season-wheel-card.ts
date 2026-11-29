@@ -5,7 +5,7 @@ import { discoverSeasonSensors } from './data/discovery.js';
 import { resolveWheelData, type ResolveResult } from './data/resolve.js';
 import type { HomeAssistant } from './hass-types.js';
 import { buildSentence, buildViewModel, hasCurrentPeriod } from './i18n/view-model.js';
-import { format, pickLocale, t } from './i18n/translations.js';
+import { setupLocalize, type TranslationKey } from './i18n/localize.js';
 import { cardStyles } from './styles.js';
 import {
   DEFAULT_COLORS,
@@ -79,7 +79,7 @@ const HA_WARNING_KEYS: Readonly<Partial<Record<ResolveFailure['reason'], string>
   entity_unavailable: 'ui.panel.lovelace.warning.entity_unavailable',
 };
 
-const CARD_WARNING_KEYS: Readonly<Record<ResolveFailure['reason'], string>> = {
+const CARD_WARNING_KEYS: Readonly<Record<ResolveFailure['reason'], TranslationKey>> = {
   entity_missing: 'warning.entity_not_found',
   entity_unavailable: 'warning.entity_unavailable',
   invalid_state: 'warning.invalid_state',
@@ -263,7 +263,7 @@ export class SeasonWheelCard extends LitElement {
     const { reason, entity } = failure;
     const haKey = HA_WARNING_KEYS[reason];
     const localized = haKey && hass.localize ? hass.localize(haKey, { entity }) : '';
-    return localized || format(t(pickLocale(hass), CARD_WARNING_KEYS[reason]), { entity });
+    return localized || setupLocalize(hass)(CARD_WARNING_KEYS[reason], { entity });
   }
 
   protected render(): TemplateResult {
@@ -276,7 +276,7 @@ export class SeasonWheelCard extends LitElement {
     if (!result.ok && config.entity === '') {
       return html`<ha-card>
         <ha-alert alert-type="info" class="hint"
-          >${t(pickLocale(hass), 'hint.select_entity')}</ha-alert
+          >${setupLocalize(hass)('hint.select_entity')}</ha-alert
         >
       </ha-card>`;
     }

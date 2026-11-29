@@ -8,7 +8,7 @@
 
 ## What the card shows
 
-The current season sits at the top of the wheel and takes twice the space of the others. The previous season is on the left, the next one on the right, the fourth fades out at the bottom. The top field fills clockwise with the progress of the season and shows icon, name, percentage and the period. A sentence below the wheel sums it up: "It is Autumn, from 23.09.2026 to 21.12.2026. Next comes winter."
+The current season sits at the top of the wheel and takes twice the space of the others. The previous season is on the left, the next one on the right, the fourth fades out at the bottom. The top field fills clockwise with the progress of the season and shows icon, name, percentage and the period. A sentence below the wheel sums it up: "It is autumn, from 23.09.2026 to 21.12.2026. Next comes winter."
 
 When the season changes, the wheel moves on by one position. The card only displays data: it does not calculate seasons, and tapping it does nothing.
 
@@ -149,9 +149,19 @@ The visual editor offers the season entity, the three switches for progress fill
 
 ## Languages
 
-The fixed texts of the card ("until", the sentence, warnings, editor labels) are available in German and English. German is used when the Home Assistant language of the user is German, English otherwise. Season names come from Home Assistant's own translation of the entity state when there is one (as with SolsticeHub), otherwise from the card's German or English texts.
+The texts of the card ("until", the sentence, warnings, editor labels) are available in English, German and Dutch. The card follows the Home Assistant language of the user (`de-CH` uses German, `nl-BE` Dutch) and falls back to English for any other language.
 
-Dates follow the language and the date format set in the Home Assistant user profile, always with two-digit day and month (`23.09.2026` in German, `09/23/2026` in English with US order, `23/09/2026` in English with a 24-hour clock or DMY). The percentage follows the number format of the language (`75 %` in German, `75%` in English).
+Season names come from Home Assistant's own translation of the entity state (as with SolsticeHub) when the card supports the user's language. For any other language the whole card is English, including the season names, so that no text is mixed: a French user sees "Autumn", not "Automne" inside English text.
+
+Dates and numbers follow the user's language and format settings in every language, always with two-digit day and month (`23.09.2026` in German, `23-09-2026` in Dutch, `09/23/2026` in English with US order, `23/09/2026` in English with a 24-hour clock or DMY). The percentage follows the number format of the language (`75 %` in German, `75%` in English and Dutch).
+
+### Adding a language
+
+1. Copy `src/translations/en.json` to `src/translations/<language>.json`, for example `fr.json`.
+2. Translate every value. Keep the keys and the `{placeholders}` as they are, and translate each sentence as a whole; there is one sentence per season, so articles and word order can follow the language.
+3. Import the new file in `src/i18n/localize.ts` and add it to `FILES`.
+4. Run `npm test`. The parity test checks that the file has exactly the keys and placeholders of `en.json` and no empty text.
+5. Open a pull request.
 
 ## Styling with card-mod
 

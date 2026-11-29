@@ -1,10 +1,10 @@
 # Season Wheel Card — Technical Reference
 
-**Version:** 1.1.0
+**Version:** 1.2.0
 **Stand:** November 2026
 **Target Platform:** Home Assistant Lovelace custom card
 **Development Language:** English (code, comments, documentation)
-**Translations:** English (fallback), German
+**Translations:** English (fallback), German, Dutch
 **Repository:** https://github.com/moerk-o/season-wheel-card
 
 ---
@@ -75,13 +75,13 @@ Where this reference cites "appendix A" to "appendix D", it means the appendices
 
 The code is split into four layers on top of shared types, with one-way dependencies from top to bottom of the flow. Data, i18n and wheel are pure functions; the element layer is the only place that touches the DOM lifecycle.
 
-| Layer   | Files                                                                     | Input → Output                                   | Home Assistant access                           |
-| ------- | ------------------------------------------------------------------------- | ------------------------------------------------ | ----------------------------------------------- |
-| Types   | `types.ts`, `hass-types.ts`                                               | —                                                | —                                               |
-| Data    | `data/config.ts`, `data/discovery.ts`, `data/dates.ts`, `data/resolve.ts` | raw config + `hass` → `WheelData`                | reads `states`, `entities`, `formatEntityState` |
-| i18n    | `i18n/view-model.ts`, `i18n/format.ts`, `i18n/translations.ts`            | `WheelData` + config + `hass` → `WheelViewModel` | reads `locale` and `language` only              |
-| Wheel   | `wheel/geometry.ts`, `wheel/render.ts`                                    | `WheelViewModel` → Lit `TemplateResult` (SVG)    | none                                            |
-| Element | `season-wheel-card.ts`, `editor.ts`, `styles.ts`                          | Lovelace API → shadow DOM                        | everything above, plus `localize` for warnings  |
+| Layer   | Files                                                                             | Input → Output                                   | Home Assistant access                           |
+| ------- | --------------------------------------------------------------------------------- | ------------------------------------------------ | ----------------------------------------------- |
+| Types   | `types.ts`, `hass-types.ts`                                                       | —                                                | —                                               |
+| Data    | `data/config.ts`, `data/discovery.ts`, `data/dates.ts`, `data/resolve.ts`         | raw config + `hass` → `WheelData`                | reads `states`, `entities`, `formatEntityState` |
+| i18n    | `i18n/view-model.ts`, `i18n/format.ts`, `i18n/localize.ts`, `translations/*.json` | `WheelData` + config + `hass` → `WheelViewModel` | reads `locale` and `language` only              |
+| Wheel   | `wheel/geometry.ts`, `wheel/render.ts`                                            | `WheelViewModel` → Lit `TemplateResult` (SVG)    | none                                            |
+| Element | `season-wheel-card.ts`, `editor.ts`, `styles.ts`                                  | Lovelace API → shadow DOM                        | everything above, plus `localize` for warnings  |
 
 ```
   YAML config ──► normalizeConfig() ──► NormalizedConfig ──────────┐
@@ -91,7 +91,7 @@ The code is split into four layers on top of shared types, with one-way dependen
                                                                     progress, names)     │
                                                                                           ▼
   hass.locale, hass.language ──────────────────────────────► buildViewModel() / buildSentence()
-                                                              (format.ts, translations.ts)
+                                                              (format.ts, localize.ts)
                                                                    │
                                                                    ▼
                                      WheelViewModel ──► renderWheel() ──► <svg class="wheel">
@@ -105,7 +105,7 @@ The code is split into four layers on top of shared types, with one-way dependen
 - `SeasonId` (`'spring' | 'summer' | 'autumn' | 'winter'`) and `SEASON_ORDER`, always spring → summer → autumn → winter.
 - `DEFAULT_COLORS` and `DEFAULT_ICONS` (section 3.5 for the icons).
 - `SeasonWheelCardConfig`: the YAML as the user writes it; `EntitySource` (`entity`, optional `attribute`) and `SeasonSources` (`next_start`, `last_start`).
-- `SeasonSlot` and `WheelData`: four slots (`current`, `previous`, `next`, `hidden`) with id, name, icon and optional `Date` values, plus `progress` in 0..100 or undefined. A slot name is an empty string when Home Assistant has no translation; the i18n layer fills it.
+- `SeasonSlot` and `WheelData`: four slots (`current`, `previous`, `next`, `hidden`) with id, name, icon and optional `Date` values, plus `progress` in 0..100 or undefined. A slot name is an empty string when Home Assistant has no translation; the i18n layer fills it, and replaces it when the card does not support the user's language (section 3.7).
 - `WheelViewModel`: every string already formatted (`percent`, `start`, `until`, `end`, `range`), the progress as a fraction 0..1, the accessible `label`, and the two flags `showProgress` and `showPercent`. The renderer formats nothing itself.
 - `SentenceViewModel`: `main` and `next`.
 
@@ -120,9 +120,9 @@ The code is split into four layers on top of shared types, with one-way dependen
 
 **`i18n/`**
 
-- `buildViewModel(data, config, hass)` and `buildSentence(data, hass)` produce the view models; `hasCurrentPeriod(data)` is the type guard that decides whether a sentence exists (section 3.7).
+- `buildViewModel(data, config, hass)` and `buildSentence(data, hass)` produce the view models; `hasCurrentPeriod(data)` is the type guard that decides whether a sentence exists (section 3.6).
 - `format.ts`: `formatDate`, `formatDayMonth`, `formatPercent` (section 3.4).
-- `translations.ts`: `pickLocale` (`de` for every language tag starting with `de`, otherwise `en`), `t(locale, key)`, `format(template, params)`. Both dictionaries are stored in `Map`s so that keys like `constructor` cannot hit the object prototype; an unknown key comes back unchanged and is visible on the card.
+- `localize.ts`: imports the translation files `translations/en.json`, `de.json`, `nl.json` and exports `SUPPORTED_LANGUAGES`, the `TranslationKey` type (dotted paths derived from `en.json`), `TRANSLATION_KEYS`, `resolveLanguage(hass)`, `supportsUserLanguage(hass)`, `setupLocalize(hass)`, `lookup(tables, language, key)` and `format(template, values)` (section 3.7). The files are flattened into `Map`s so that keys like `constructor` cannot hit the object prototype; an unknown key comes back unchanged and is visible on the card.
 
 **`wheel/`**
 
@@ -148,7 +148,7 @@ The code is split into four layers on top of shared types, with one-way dependen
 | `resolveWheelData` fails        | `<ha-alert alert-type="warning" class="warning">`                           |
 | Data resolved                   | optional `<style>` for `colors`, the SVG, optional `<div class="sentence">` |
 
-For `entity_missing` and `entity_unavailable` the warning text comes from Home Assistant's own keys `ui.panel.lovelace.warning.entity_not_found` and `ui.panel.lovelace.warning.entity_unavailable` via `hass.localize`, so it reads like the warnings of built-in cards. `invalid_state` has no Home Assistant key; for it, and whenever `localize` is missing or returns an empty string, the card's own text from `translations.ts` is used.
+For `entity_missing` and `entity_unavailable` the warning text comes from Home Assistant's own keys `ui.panel.lovelace.warning.entity_not_found` and `ui.panel.lovelace.warning.entity_unavailable` via `hass.localize`, so it reads like the warnings of built-in cards. `invalid_state` has no Home Assistant key; for it, and whenever `localize` is missing or returns an empty string, the card's own text from the translation files (`warning.*`) is used.
 
 `getStubConfig(hass, entities, entitiesFallback)` looks through `entities`, then `entitiesFallback`, then all states for an entity whose state is a season id, and prefers one with a `season_progress` attribute (a SolsticeHub "current season" sensor). Without a match it returns `entity: ''`, which renders the hint.
 
@@ -325,13 +325,16 @@ Notes on the rules:
 **Names** come from two sources:
 
 1. `seasonName()` in `data/resolve.ts` asks `hass.formatEntityState()` with the state object of `entity`. For the season that is the current state the object is passed as it is; for the other three seasons a shallow copy with `state` set to that season id is passed. Home Assistant translates a state by the entity's translation key plus the state value, so the copy yields the localized name of the other season from SolsticeHub's translations, for example "Frühling" in German.
-2. If `formatEntityState` is missing, or its result is not a string, or it returns the raw id unchanged (`name === id`, strict equality), Home Assistant had no translation. The slot name is then an empty string, and `seasonName()` in `i18n/view-model.ts` fills it with the card's own text (`season.spring` … in `translations.ts`).
+2. If `formatEntityState` is missing, or its result is not a string, or it returns the raw id unchanged (`name === id`, strict equality), Home Assistant had no translation. The slot name is then an empty string, and `seasonName()` in `i18n/view-model.ts` fills it with the card's own text (`season.spring` … in the translation files).
+3. `seasonName()` in `i18n/view-model.ts` uses the name from Home Assistant only when `supportsUserLanguage(hass)` is true. For a language the card has no file for, it uses the card's own English name instead, so that the wheel shows no French "Automne" next to English words (section 3.7).
 
 The strict equality works because a real translation differs at least in capitalisation (`autumn` → `Autumn`). An entity without translations, for example a template sensor with the state `autumn`, therefore gets the card's own name.
 
 **Icons** come from `config.icons`, completed by `DEFAULT_ICONS`. The defaults are the icons SolsticeHub itself uses (`ICON_SPRING` … in its `const.py`): `mdi:flower`, `mdi:white-balance-sunny`, `mdi:leaf`, `mdi:snowflake`. The card does not read the `icon` attribute of the entity, because it only describes the current season.
 
 #### Whole phrases for "Next comes …"
+
+**Status:** Superseded on 2026-11-29 — see section 3.7, "Whole sentences per season"
 
 **Decision:** The second line of the sentence is one complete translation per season (`sentence.next.spring` … `sentence.next.winter`), not a template with the season name.
 
@@ -347,6 +350,8 @@ The strict equality works because a real translation differs at least in capital
 
 #### Names through formatEntityState
 
+**Status:** Superseded on 2026-11-29 — see section 3.7, "Home Assistant names only in a supported language"
+
 **Decision:** Season names are taken from `hass.formatEntityState()` with a cloned state object; the card's own names are only the fallback.
 
 **Context:** SolsticeHub translates its season states in Home Assistant. The card itself has only German and English texts.
@@ -361,9 +366,80 @@ The strict equality works because a real translation differs at least in capital
 
 ### 3.6 Sentence and Accessible Label
 
-The sentence is shown only when `show_sentence` is on **and** the current season has both dates (`hasCurrentPeriod()`); without a period there is nothing to say "from … to". `buildSentence()` fills `sentence.main` with the season name and the two dates with year, and takes `sentence.next.<next season>` for the second line.
+The sentence is shown only when `show_sentence` is on **and** the current season has both dates (`hasCurrentPeriod()`); without a period there is nothing to say "from … to". `buildSentence()` takes the whole sentence `sentence.current.<current season>`, fills in the two dates with year, and takes `sentence.next.<next season>` for the second line. No season name is put into either sentence (section 3.7).
 
-The SVG has `role="img"` and an `aria-label` from the view model: the main sentence when the period is known, otherwise the season name and, if known, the percentage (`"Autumn, 75%"`). The label is independent of `show_sentence` and `show_percent`, so screen readers get the information even when it is hidden visually.
+The SVG has `role="img"` and an `aria-label` from the view model: the main sentence when the period is known, otherwise the wheel's season name and, if known, the percentage (`"Autumn, 75%"`). The label is independent of `show_sentence` and `show_percent`, so screen readers get the information even when it is hidden visually.
+
+### 3.7 Languages and Translation Files
+
+The card's texts live in one JSON file per language in `src/translations/`: `en.json`, `de.json`, `nl.json`. The files are nested objects, addressed by dotted keys (`season.autumn`, `sentence.current.autumn`, `editor.show_percent`). `en.json` is the source of truth; every other file has exactly its keys.
+
+| Key                                                                               | Use                                                                     |
+| --------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| `season.spring` … `season.winter`                                                 | Season names on the wheel when Home Assistant gives none                |
+| `until`, `range`                                                                  | "until" under the current season, `{start} … {end}` of neighbours       |
+| `sentence.current.spring` … `sentence.current.winter`                             | First line of the sentence and the accessible label, `{start}`, `{end}` |
+| `sentence.next.spring` … `sentence.next.winter`                                   | Second line of the sentence                                             |
+| `warning.entity_not_found`, `warning.entity_unavailable`, `warning.invalid_state` | Card warnings, `{entity}`                                               |
+| `hint.select_entity`                                                              | Hint for the empty stub config                                          |
+| `editor.*`                                                                        | Editor labels, the entity helper and the YAML note                      |
+
+`i18n/localize.ts` is the only module that reads the files:
+
+- `resolveLanguage(hass)` takes `hass.locale.language`, then the legacy `hass.language`, then `en`. It looks for an exact file tag (case-insensitive, `_` read as `-`), then for the base language before the first `-` (`de-CH` → `de`, `nl-BE` → `nl`), and falls back to `en` (`fr`, `pt-BR`).
+- `setupLocalize(hass)` returns `localize(key, values)`, like Home Assistant's own `localize`. It looks the key up in the resolved language, falls back to English for a missing or empty text, then to the key itself, and fills `{name}` placeholders from `values`. A placeholder without a value stays visible.
+- `supportsUserLanguage(hass)` is true when the base language of the user's language equals the base language of the resolved file, that is when `resolveLanguage` did not fall back to English for a user of another language. The view model uses Home Assistant's season names only then.
+
+Dates and the percentage are formatting, not words: they follow the user's language and format settings in every language, also when the texts fall back to English (section 3.4).
+
+#### Translation files per language
+
+**Decision:** Translations are JSON files per language (`src/translations/<language>.json`, `en.json` as source), read by one localize module that picks the language from `hass.locale.language`, falls back to English and then to the key.
+
+**Context:** Home Assistant has no official mechanism for translations of custom cards; only integrations get their `translations/` loaded by the backend. The Home Assistant frontend's own rules ([translations in the frontend](https://contributors.home-assistant.io/frontend/architecture/translations/)) use one English source file, other languages with the same keys, placeholders in curly braces in ICU message format, and whole sentences instead of composed pieces. Mushroom (`piitaya/lovelace-mushroom`), the most widely used custom card collection, set the de-facto layout for cards: `src/translations/<language-tag>.json` plus a `localize` module with English fallback. The first implementation kept German and English as TypeScript dictionaries.
+
+**Why this approach:** A contributor adds a language by copying `en.json` and translating values, without reading or changing code apart from one import line. The layout is the one contributors know from Mushroom and from Home Assistant itself. The test suite reads every file in the directory and checks keys, empty values and placeholders against `en.json`, so a broken file fails `npm test` instead of showing keys on the card. Vite bundles the JSON into the single output file, so the card still needs no extra request at runtime.
+
+**Alternatives considered:**
+
+- TypeScript dictionaries as before — rejected: contributors would have to edit code, and the type annotations and escaping get in the way of translating.
+- `intl-messageformat` for full ICU syntax — rejected for now: no text needs plural or select, and it would add to the bundle size. The plain `{name}` placeholders are valid ICU syntax, so the files can move to it unchanged if a translation ever needs it.
+- A translation platform (Weblate, Lokalise) — not now: three languages do not justify the setup; it remains possible later because the files are in the format these platforms read.
+
+**Consequences:** Every language is bundled into the one output file; the Dutch file together with the move to JSON added about 0.65 kB gzip. A new file must be imported in `localize.ts`; the test that compares the directory listing with `SUPPORTED_LANGUAGES` fails otherwise. `TranslationKey` is derived from `en.json`, so a typo in a key used by the code fails the type check.
+
+#### Whole sentences per season
+
+**Supersedes:** Section 3.5, "Whole phrases for "Next comes …"" (decision of November 2026)
+
+**Decision:** Both lines of the sentence are one complete translation per season: `sentence.current.<season>` with the placeholders `{start}` and `{end}`, and `sentence.next.<season>` without placeholders. No season name is put into a sentence.
+
+**Context:** The first implementation had whole phrases only for the second line; the first line was the template `sentence.main` with a `{season}` placeholder that received Home Assistant's name. The Home Assistant frontend rules require whole sentences, and the new Dutch translation, like German, depends on the season for articles ("Daarna komt de winter.").
+
+**Why this approach:** Each translation controls grammar, articles and capitalisation of the season inside the sentence. English now reads "It is autumn, from …" in lower case, which a template filled with a capitalised name could not do. A sentence can no longer mix the card's language with a name in another language.
+
+**Alternatives considered:**
+
+- Keep `sentence.main` with `{season}` — rejected: a composed sentence, against the Home Assistant rules, and the cause of the capitalised "It is Autumn" in English.
+
+**Consequences:** Adding a language means translating eight sentences instead of one template and four phrases. Home Assistant's season names appear only on the wheel itself (and in the accessible label when no period is known).
+
+#### Home Assistant names only in a supported language
+
+**Supersedes:** Section 3.5, "Names through formatEntityState" (decision of November 2026)
+
+**Decision:** Season names from `hass.formatEntityState()` are used on the wheel only when the card has a translation for the user's language (`supportsUserLanguage`). Otherwise the card uses its own English names, so the whole card is English.
+
+**Context:** With names from Home Assistant in any language but fixed words in German or English only, a French user saw "Automne" next to "until" and the English sentence. The card now has three languages, and every other language falls back to English.
+
+**Why this approach:** One language per card is easier to read than a mix. Where the card supports the language, Home Assistant's names still win, so the wheel uses the same words as the rest of the Home Assistant UI, including variants of the integration's translation.
+
+**Alternatives considered:**
+
+- Always Home Assistant's names (as before) — rejected: mixed-language cards for every language the card does not support.
+- Always the card's own names — rejected: in supported languages the wheel could differ from what Home Assistant shows for the same state elsewhere.
+
+**Consequences:** Users of unsupported languages see English season names even though Home Assistant could translate them; adding their language to the card fixes that. `resolve.ts` still fills `SeasonSlot.name` from Home Assistant; the decision is made in the view model.
 
 ---
 
@@ -600,7 +676,7 @@ The involved entities (`_involvedEntities()`) are `entity`, the `progress` entit
 | `show_progress`, `show_percent`, `show_sentence`               | `boolean`                        |
 | `color_spring`, `color_summer`, `color_autumn`, `color_winter` | `color_rgb`                      |
 
-Labels and the entity helper text come from `translations.ts` through `computeLabel` and `computeHelper`, in German or English after `pickLocale`.
+Labels, the entity helper text and the YAML note come from the translation files (`editor.*`) through `computeLabel` and `computeHelper` and `setupLocalize(hass)`, in the language `resolveLanguage` picks; without `hass` they are English.
 
 **Mapping between config and form** (`configToFormData`, `formDataToConfig`):
 
@@ -658,7 +734,11 @@ SeasonWheel/
 │   ├── i18n/
 │   │   ├── view-model.ts         # buildViewModel, buildSentence, hasCurrentPeriod
 │   │   ├── format.ts             # formatDate, formatDayMonth, formatPercent
-│   │   └── translations.ts       # German and English texts, pickLocale, t, format
+│   │   └── localize.ts           # resolveLanguage, setupLocalize, supportsUserLanguage, format
+│   ├── translations/
+│   │   ├── en.json               # English texts, source of truth for the keys
+│   │   ├── de.json               # German
+│   │   └── nl.json               # Dutch
 │   └── wheel/
 │       ├── geometry.ts           # viewBox, centre, radius, polar, wedgePath
 │       └── render.ts             # renderWheel
@@ -713,7 +793,7 @@ Scripts: `npm run build`, `npm test`, `npm run test:coverage`, `npm run lint`, `
 
 `test/setup.ts` calls `removeCards()` after each test.
 
-**Layout.** `test/card/` holds element tests (`season-wheel-card.test.ts`, `editor.test.ts`, `lit-environment.test.ts`); `test/other/` holds one unit test file per pure module (`config`, `dates`, `discovery`, `format`, `geometry`, `render`, `resolve`, `styles`, `translations`, `types`, `view-model`). `styles.test.ts` checks the stylesheet text itself (declared variables, `:where(ha-card)` block, no forced heights, no `filter`).
+**Layout.** `test/card/` holds element tests (`season-wheel-card.test.ts`, `editor.test.ts`, `lit-environment.test.ts`); `test/other/` holds one unit test file per pure module (`config`, `dates`, `discovery`, `format`, `geometry`, `localize`, `render`, `resolve`, `styles`, `types`, `view-model`). `localize.test.ts` reads every file in `src/translations/` and checks that it has exactly the keys of `en.json`, no empty text and the same placeholders per key, and that every file is imported. `styles.test.ts` checks the stylesheet text itself (declared variables, `:where(ha-card)` block, no forced heights, no `filter`).
 
 **Manual tests** run in the Home Assistant test system: the built file is copied to `_HA Testsystem/ha_config/www/season-wheel-card/` and loaded as resource `/local/season-wheel-card/season-wheel-card.js`, next to card-mod 4.2.1.
 
@@ -735,9 +815,8 @@ A resource can be loaded twice, for example once plain and once with a cache-bus
 - **Safari and iOS are untested.** The icons depend on `foreignObject`, which WebKit draws wrongly when its content gets its own compositing layer. The stylesheet avoids the known trigger (CSS `filter`), and `parseDate()` avoids WebKit's stricter `Date.parse()`, but the card has not been checked on a WebKit browser.
 - **Home Assistant's time zone setting is ignored.** Plain dates are parsed in the browser's time zone, dates are formatted in the browser's time zone, and the computed progress uses the browser clock. If the user profile is set to the server time zone and the browser runs in another zone, a timestamp close to midnight (for example a solstice at 20:49 UTC) can show a different day than in other Home Assistant cards. The card is consistent within itself.
 - **Home Assistant's number format setting is ignored.** `formatPercent()` follows the language, not `hass.locale.number_format`.
-- **Capitalisation in the English sentence.** The season name inside the main sentence comes from `formatEntityState` (or the card's own `Autumn`) and is capitalised: "It is Autumn, from …", while the README example and the second line use lower case ("Next comes winter."). German is unaffected.
 - **99.5 % and above show as 100 %.** The percentage is rounded to whole numbers, so the last hours of a season read "100 %" while the progress wedge is not yet full. Likewise, below 0.5 % the text reads "0 %" and no progress wedge is drawn.
-- **Fixed words in two languages.** "until", the sentence and the warnings exist in German and English only; other languages get English with names in their own language (section 3.5).
+- **Texts in three languages.** The card's texts exist in English, German and Dutch only; users of any other language get an entirely English card, including the season names, while dates and the percentage still follow their language (section 3.7).
 
 ---
 
@@ -745,11 +824,12 @@ A resource can be loaded twice, for example once plain and once with a cache-bus
 
 ### Home Assistant and Distribution
 
-| Topic                                | Link                                                                      |
-| ------------------------------------ | ------------------------------------------------------------------------- |
-| Custom cards                         | https://developers.home-assistant.io/docs/frontend/custom-ui/custom-card/ |
-| Selectors (used by ha-form)          | https://www.home-assistant.io/docs/blueprint/selectors/                   |
-| HACS plugin (dashboard) requirements | https://www.hacs.xyz/docs/publish/plugin/                                 |
+| Topic                                | Link                                                                       |
+| ------------------------------------ | -------------------------------------------------------------------------- |
+| Custom cards                         | https://developers.home-assistant.io/docs/frontend/custom-ui/custom-card/  |
+| Selectors (used by ha-form)          | https://www.home-assistant.io/docs/blueprint/selectors/                    |
+| HACS plugin (dashboard) requirements | https://www.hacs.xyz/docs/publish/plugin/                                  |
+| Frontend translation rules           | https://contributors.home-assistant.io/frontend/architecture/translations/ |
 
 ### Libraries and Standards
 
@@ -763,10 +843,11 @@ A resource can be loaded twice, for example once plain and once with a cache-bus
 
 ### Related Projects
 
-| Project                                               | Relevance                                                                |
-| ----------------------------------------------------- | ------------------------------------------------------------------------ |
-| [SolsticeHub](https://github.com/moerk-o/SolsticeHub) | Default data source; `SEASON_MAPPING` and icons referenced in chapter 3  |
-| `../YearTimelineCard`                                 | Template for project layout, build and the explicit card-mod application |
+| Project                                                  | Relevance                                                                |
+| -------------------------------------------------------- | ------------------------------------------------------------------------ |
+| [SolsticeHub](https://github.com/moerk-o/SolsticeHub)    | Default data source; `SEASON_MAPPING` and icons referenced in chapter 3  |
+| `../YearTimelineCard`                                    | Template for project layout, build and the explicit card-mod application |
+| [Mushroom](https://github.com/piitaya/lovelace-mushroom) | Layout of the translation files and the localize module (section 3.7)    |
 
 ---
 
@@ -801,9 +882,10 @@ If a change renames or removes a CSS variable or class name, the release notes m
 
 ## 11. Version History
 
-| Version | Date          | Changes                                                    |
-| ------- | ------------- | ---------------------------------------------------------- |
-| 1.1.0   | November 2026 | Decision on period ends (shared date with the next season) |
-| 1.0.0   | November 2026 | Initial version                                            |
+| Version | Date          | Changes                                                                                             |
+| ------- | ------------- | --------------------------------------------------------------------------------------------------- |
+| 1.2.0   | November 2026 | Translation files per language, Dutch, whole sentences per season, no mixed languages (section 3.7) |
+| 1.1.0   | November 2026 | Decision on period ends (shared date with the next season)                                          |
+| 1.0.0   | November 2026 | Initial version                                                                                     |
 
 For release notes of the card itself, see [`RELEASENOTES.md`](RELEASENOTES.md).
