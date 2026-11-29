@@ -1,6 +1,6 @@
 # Season Wheel Card — Technical Reference
 
-**Version:** 1.2.0
+**Version:** 1.3.0
 **Stand:** November 2026
 **Target Platform:** Home Assistant Lovelace custom card
 **Development Language:** English (code, comments, documentation)
@@ -23,7 +23,7 @@ The card provides:
 
 - A disc of five equal parts of 72°; the current season takes two parts (144°) at the top, the previous season sits on the left, the next season on the right, the fourth season at the bottom
 - A fade towards the bottom, so that only the upper part of the disc is visible
-- A progress fill that runs clockwise along the top field
+- A progress line that runs clockwise along the rim of the top field, ending in a dot
 - Icon, name, percentage, start and end date of the current season; icon, name and period of the neighbours
 - A sentence below the wheel ("Es ist Herbst, vom 23.09.2026 bis 21.12.2026." / "Danach kommt der Winter.")
 - Automatic discovery of the SolsticeHub date sensors, with per-field overrides from YAML
@@ -126,7 +126,7 @@ The code is split into four layers on top of shared types, with one-way dependen
 
 **`wheel/`**
 
-- `geometry.ts`: `VIEWBOX`, `CENTER`, `RADIUS`, `polar()`, `round3()`, `wedgePath()`.
+- `geometry.ts`: `VIEWBOX`, `CENTER`, `RADIUS`, `polar()`, `round3()`, `wedgePath()`, `arcPath()`.
 - `render.ts`: `renderWheel(vm)`, the only export that draws; no Home Assistant access, no text formatting, no inline styles.
 
 **Element**
@@ -240,9 +240,9 @@ The explicit source wins per field with `??`, so overriding only `seasons.winter
 1. **Configured source:** `config.progress` (state or attribute of any entity), if set.
 2. **Default source:** the attribute `season_progress` of `entity` (SolsticeHub provides it with one decimal).
 3. **Computed fallback:** if the value from step 1 or 2 is not usable, and the current season has a start and an end with end after start: `(now − start) / (end − start) × 100`.
-4. Otherwise undefined: the top field is drawn solid without percentage.
+4. Otherwise undefined: no progress line and no percentage.
 
-`parsePercent()` accepts a finite number or a non-empty string that `Number()` parses to a finite number. Everything else (empty string, `unavailable`, `NaN`, objects) counts as missing and leads to step 3. Values from all steps are clamped to 0..100. The view model divides by 100; `disc()` in `render.ts` clamps the fraction to 0..1 once more before drawing.
+`parsePercent()` accepts a finite number or a non-empty string that `Number()` parses to a finite number. Everything else (empty string, `unavailable`, `NaN`, objects) counts as missing and leads to step 3. Values from all steps are clamped to 0..100. The view model divides by 100; `progressLine()` in `render.ts` clamps the fraction to 0..1 once more before drawing.
 
 **Hourly refresh.** A computed progress changes with the clock, not with a state. `connectedCallback()` therefore starts a `setInterval` of `REFRESH_INTERVAL_MS` (one hour) that calls `requestUpdate()`; `disconnectedCallback()` clears it. A request without changed properties passes `shouldUpdate` (the changed map is empty, not of size 1), so the wheel is rebuilt with a fresh `now`. With a progress sensor the refresh renders the same picture again; the cost is one render per hour.
 
@@ -449,42 +449,77 @@ Dates and the percentage are formatting, not words: they follow the user's langu
 
 All values come from appendix A and are constants in `wheel/geometry.ts` and `wheel/render.ts`:
 
-| Constant         | Value                    | Meaning                                              |
-| ---------------- | ------------------------ | ---------------------------------------------------- |
-| `VIEWBOX`        | 460 × 350                | Drawing area; the bottom of the disc lies outside it |
-| `CENTER`         | (230, 236)               | Centre of the disc                                   |
-| `RADIUS`         | 222                      | Radius of the disc                                   |
-| `PART`           | 72°                      | One fifth of the circle                              |
-| Current wedge    | −72° … +72°              | Two parts, centred at the top                        |
-| Next wedge       | +72° … +144°             | Right                                                |
-| Hidden wedge     | +144° … +216°            | Bottom                                               |
-| Previous wedge   | −144° … −72°             | Left                                                 |
-| `DIVIDER_ANGLES` | −144°, −72°, +72°, +144° | Lines from the centre to the rim                     |
-| `FADE_START_Y`   | 166                      | Disc fully visible above this y                      |
-| `MIN_PROGRESS`   | 0.005                    | Below 0.5 % no progress wedge is drawn               |
+| Constant              | Value                    | Meaning                                              |
+| --------------------- | ------------------------ | ---------------------------------------------------- |
+| `VIEWBOX`             | 460 × 350                | Drawing area; the bottom of the disc lies outside it |
+| `CENTER`              | (230, 236)               | Centre of the disc                                   |
+| `RADIUS`              | 222                      | Radius of the disc                                   |
+| `PART`                | 72°                      | One fifth of the circle                              |
+| Current wedge         | −72° … +72°              | Two parts, centred at the top                        |
+| Next wedge            | +72° … +144°             | Right                                                |
+| Hidden wedge          | +144° … +216°            | Bottom                                               |
+| Previous wedge        | −144° … −72°             | Left                                                 |
+| `DIVIDER_ANGLES`      | −144°, −72°, +72°, +144° | Lines from the centre to the rim                     |
+| `FADE_START_Y`        | 166                      | Disc fully visible above this y                      |
+| `MIN_PROGRESS`        | 0.005                    | Below 0.5 % only the progress track is drawn         |
+| `PROGRESS_RADIUS`     | 216.5                    | Radius of the progress track, line and dot           |
+| `PROGRESS_DOT_RADIUS` | 5                        | Radius of the dot at the end of the progress line    |
 
 Angles are measured clockwise from 12 o'clock: `polar(r, angle)` returns `(CENTER.x + r·sin a, CENTER.y − r·cos a)`. `round3()` rounds every coordinate to three decimals, which keeps path strings short and free of floating point noise such as `230.00000000000003`.
 
 `wedgePath(start, end)` draws a closed slice: move to the centre, line to the rim at `start`, arc with radius 222 clockwise (sweep flag 1) to the rim at `end`, close. The large-arc flag is 1 only when the span exceeds 180°. In the current layout no wedge is wider than 144°, so the flag is always 0; the rule keeps the function correct for any span.
+
+`arcPath(start, end, radius)` draws an open arc for stroking: move to the point at `start` on the given radius, arc clockwise to the point at `end`, no line to the centre and no close. Angle convention, large-arc rule and rounding are the same as in `wedgePath`. The arc has no fill; its width comes from CSS (`stroke-width`).
 
 ### 4.2 Draw Order and Wedges
 
 Inside `<svg class="wheel">` the order is:
 
 1. `<defs>` with the fade gradient and mask.
-2. `<g class="disc" mask="url(#season-wheel-fade)">` with, in this order: previous, next and hidden wedge, the current wedge, the progress wedge, the four dividers.
+2. `<g class="disc" mask="url(#season-wheel-fade)">` with, in this order: previous, next and hidden wedge, the current wedge, the four dividers, then the progress track, the progress line and its dot (section "Progress as a line along the rim" below).
 3. The text groups of the previous and next season.
 4. The text group of the current season.
+
+**Dividers** are `<line class="divider">` from the centre to the rim. Colour and width come from CSS (`stroke`, `stroke-width`), not from attributes.
+
+#### Progress as a brighter wedge
+
+**Status:** Superseded on 2026-11-29 — see "Progress as a line along the rim" below
 
 **Current wedge and progress.** The current wedge always covers the full 144°. With progress fill it has the "open" opacity (0.22), and a second wedge `.slice.progress` from −72° to `−72° + 144° × fraction` lies on top with the "done" opacity (0.72). Without progress fill (`show_progress: false` or no progress known) the current wedge gets the class `.solid` and the "done" opacity, and no progress wedge exists. Below a fraction of 0.005 the progress wedge would be a hairline at the left edge; it is left out, as in the mockup.
 
 The progress wedge carries `.slice.progress.<season>` but not `.current`, so that `.slice.current` rules in card-mod do not hit it by accident.
 
-**Dividers** are `<line class="divider">` from the centre to the rim. Colour and width come from CSS (`stroke`, `stroke-width`), not from attributes.
+#### Progress as a line along the rim
+
+**Supersedes:** "Progress as a brighter wedge" above (decision of November 2026)
+
+**Decision:** The current wedge `.slice.current.<season>` always covers the full 144° with the opacity `--season-wheel-opacity-current` (0.72), with or without progress. The progress is a thin line along the outer rim of the field, at radius 216.5 (the centre of the 214–219 band in the mockup):
+
+- `<path class="progress-track">`: `arcPath(−72°, +72°, 216.5)`, the dark track over the whole field.
+- `<path class="progress">`: `arcPath(−72°, angle, 216.5)` with `angle = −72° + 144° × fraction`, the light line on top of the track.
+- `<circle class="progress-dot" r="5">` at `polar(216.5, angle)`, the dot at the end of the line.
+
+Track and line are stroked paths with `fill: none`; their width is `--season-wheel-progress-width` (5 drawing units), with butt caps on the line. Without a progress (none known, or `show_progress: false`) none of the three is drawn, and the field looks exactly as it does with progress. Up to a fraction of 0.005 (`MIN_PROGRESS`) only the track is drawn, so that a hairline and a lone dot do not sit at the left edge. The fraction is clamped to 0..1 before drawing.
+
+The three parts are drawn after the dividers. The mockup draws the dividers last; then the divider at +72° cuts through the dot at 100 %, which the visual check of the built card showed. Drawn last, the dot is whole, and the line covers half the divider width over the line's 5 units at −72°, which is not visible at normal size.
+
+**Context:** In the real dashboard the hard radial edge between the bright reached part and the dark remaining part was a straight line from the centre to the rim, exactly like the boundaries between the seasons. The dark remainder read as a fifth season (`entscheidungen.md` point 21). Six variants were compared in `docs/mockup-fortschritt-varianten.html`, with a slider for the progress: A is the former state, B and C soften the edge, D, E and F show the progress with a shape that is not a wedge.
+
+**Why this approach:** A line along the rim has no edge from the centre outwards, so nothing in it can be mistaken for a season boundary, and the field stays one calm surface behind the text. It runs clockwise like the year on the wheel. Of the six variants it was the calmest (mockup text of variant F), and the developer chose it.
+
+**Alternatives considered:**
+
+- B, soft edge with little contrast (open part at 0.45 instead of 0.22, the edge blurred as a gradient) — rejected: the field is still split into two parts along a line from the centre, only less sharply; the impression of an extra piece is weaker but not gone.
+- C, hatching for the open part — rejected: the boundary is still a radius from the centre to the rim, and the stripes put a busy pattern behind the current season's text.
+- D, wide progress band at the rim (204–222, light over a dark track) — rejected: the same idea as F, but the 18-unit band takes up much of the field and draws more attention than the season it belongs to; F is the thin, quieter form of it.
+- E, filling from the centre outward (area-true, the boundary an arc) — rejected: no confusion with a season boundary, but the field is again two areas of different brightness, with the boundary running through the text, and the progress no longer runs clockwise with the year.
+
+**Consequences:** The public styling interface changed: `--season-wheel-opacity-done` is renamed to `--season-wheel-opacity-current`; `--season-wheel-opacity-open` and the class `.solid` are gone; `.progress` is now the line, no longer a `.slice` with a season class; `.progress-track` and `.progress-dot` and the variables `--season-wheel-progress-color`, `--season-wheel-progress-opacity`, `--season-wheel-progress-track-color` and `--season-wheel-progress-width` are new. This happened before the first release, so there is nothing to migrate. `show_progress` keeps its name and now means "show the progress line". The view model is unchanged. The dot's `r` is an attribute: it is geometry, which appendix D rule 6 allows, and a test asserts that the dot carries only `class`, `cx`, `cy` and `r`.
 
 ### 4.3 Fade
 
-The fade is a luminance mask, taken over from the mockup: a `linearGradient` in user space from y = 0 to y = 350 with three stops (white at 0, white at `round3(166 / 350)` = 0.474, white with `stop-opacity="0"` at 1), applied through a `<mask>` with one rectangle over the whole viewBox. The mask hangs on the `.disc` group, so it fades wedges and dividers together. The text groups are drawn outside the group and stay fully visible, as appendix A requires for the neighbour text.
+The fade is a luminance mask, taken over from the mockup: a `linearGradient` in user space from y = 0 to y = 350 with three stops (white at 0, white at `round3(166 / 350)` = 0.474, white with `stop-opacity="0"` at 1), applied through a `<mask>` with one rectangle over the whole viewBox. The mask hangs on the `.disc` group, so it fades wedges, dividers and the progress line together. The text groups are drawn outside the group and stay fully visible, as appendix A requires for the neighbour text.
 
 Because it is a mask, the disc fades into transparency: whatever is behind the card shows through, and there is no fade colour to configure. The stop colours are mask luminance values, not visible colours, and stay fixed attributes.
 
@@ -525,16 +560,16 @@ Each icon is `<foreignObject class="icon">` with an `<ha-icon icon="…">` insid
 
 ### 5.1 The Eight Rules of Appendix D
 
-| Rule                                                     | Implementation                                                                                                                                                                                                                                                                                                                                                                                  |
-| -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1. `ha-card` is the outermost element in the shadow root | Every branch of `render()` returns `<ha-card>` as the only top-level element, including the empty, hint and warning states. `ha-card { … }` in card-mod reaches background, border, shadow, radius, padding and height.                                                                                                                                                                         |
-| 2. Content is complete after the normal Lit render       | No `requestAnimationFrame`, no `setTimeout`, no lazy parts. The only asynchronous step is waiting for card-mod itself (section 5.5); the card's own DOM is complete before that.                                                                                                                                                                                                                |
-| 3. No forced dimensions                                  | No `min-height` (except `0` on the SVG), no `max-height`, no fixed height, no vertical centring. The SVG has `width: 100%`, `height: auto` and `preserveAspectRatio="xMidYMid meet"`. `getCardSize` and `getGridOptions` are suggestions with `rows: 'auto'`. A fixed `ha-card` height shrinks the wheel (section 5.7).                                                                         |
-| 4. All appearance through CSS variables with defaults    | 25 variables with the prefix `--season-wheel-` (4 colours, 3 opacities, divider colour and width, text colour, outline colour and two widths, 6 font sizes for the wheel text, 2 icon sizes, 2 sentence colours, 2 sentence font sizes). The option `colors` sets the same variables (section 5.4). The fade colour of the brief has no variable because the fade is a mask (section 4.3).      |
-| 5. Fixed, documented class names                         | Wedges `.slice` plus position (`.current`, `.previous`, `.next`, `.hidden`) and season (`.spring` …); `.progress`, `.solid`, `.divider`, `.disc`, `.wheel`; text groups `.text` with `.current` or `.neighbor` plus position; lines `.icon`, `.name`, `.percent`, `.start`, `.until`, `.end`, `.range`; `.sentence`, `.sentence-next`, `.warning`, `.hint`. The README lists them as interface. |
-| 6. No `style` attributes, no `!important`                | Colours, opacities and sizes come from `cardStyles` through classes and variables. Geometry (`d`, `x`, `y`, `width`, `height`, `text-anchor`) and the mask stops are SVG attributes, which the rule allows. The `colors` option is a stylesheet, not a `style` attribute (section 5.4). A test asserts that no element in the shadow root has a `style` attribute.                              |
-| 7. One flat shadow root                                  | The card defines no nested custom elements of its own. The only custom elements inside are Home Assistant's `ha-card`, `ha-alert` and `ha-icon`. No card-mod `$` paths are needed for any part of the card.                                                                                                                                                                                     |
-| 8. The sentence is plain HTML below the SVG              | `<div class="sentence">` with `<span class="sentence-next">` (displayed as a block) after the SVG, so it can be styled and wraps like any card text.                                                                                                                                                                                                                                            |
+| Rule                                                     | Implementation                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1. `ha-card` is the outermost element in the shadow root | Every branch of `render()` returns `<ha-card>` as the only top-level element, including the empty, hint and warning states. `ha-card { … }` in card-mod reaches background, border, shadow, radius, padding and height.                                                                                                                                                                                                                      |
+| 2. Content is complete after the normal Lit render       | No `requestAnimationFrame`, no `setTimeout`, no lazy parts. The only asynchronous step is waiting for card-mod itself (section 5.5); the card's own DOM is complete before that.                                                                                                                                                                                                                                                             |
+| 3. No forced dimensions                                  | No `min-height` (except `0` on the SVG), no `max-height`, no fixed height, no vertical centring. The SVG has `width: 100%`, `height: auto` and `preserveAspectRatio="xMidYMid meet"`. `getCardSize` and `getGridOptions` are suggestions with `rows: 'auto'`. A fixed `ha-card` height shrinks the wheel (section 5.7).                                                                                                                      |
+| 4. All appearance through CSS variables with defaults    | 28 variables with the prefix `--season-wheel-` (4 colours, 2 opacities, divider colour and width, progress colour, opacity, track colour and width, text colour, outline colour and two widths, 6 font sizes for the wheel text, 2 icon sizes, 2 sentence colours, 2 sentence font sizes). The option `colors` sets the same variables (section 5.4). The fade colour of the brief has no variable because the fade is a mask (section 4.3). |
+| 5. Fixed, documented class names                         | Wedges `.slice` plus position (`.current`, `.previous`, `.next`, `.hidden`) and season (`.spring` …); `.progress-track`, `.progress`, `.progress-dot`, `.divider`, `.disc`, `.wheel`; text groups `.text` with `.current` or `.neighbor` plus position; lines `.icon`, `.name`, `.percent`, `.start`, `.until`, `.end`, `.range`; `.sentence`, `.sentence-next`, `.warning`, `.hint`. The README lists them as interface.                    |
+| 6. No `style` attributes, no `!important`                | Colours, opacities and sizes come from `cardStyles` through classes and variables. Geometry (`d`, `x`, `y`, `width`, `height`, `cx`, `cy`, `r`, `text-anchor`) and the mask stops are SVG attributes, which the rule allows. The `colors` option is a stylesheet, not a `style` attribute (section 5.4). A test asserts that no element in the shadow root has a `style` attribute.                                                          |
+| 7. One flat shadow root                                  | The card defines no nested custom elements of its own. The only custom elements inside are Home Assistant's `ha-card`, `ha-alert` and `ha-icon`. No card-mod `$` paths are needed for any part of the card.                                                                                                                                                                                                                                  |
+| 8. The sentence is plain HTML below the SVG              | `<div class="sentence">` with `<span class="sentence-next">` (displayed as a block) after the SVG, so it can be styled and wraps like any card text.                                                                                                                                                                                                                                                                                         |
 
 Appendix D also defines the manual checks, each with `card_mod: style:` directly on the card and without `mod-card`: transparent background without border; fixed height of 200 px with the wheel fitting inside; a season colour through its variable; `.sentence` hidden and `.name` enlarged; the same in a `browser_mod` popup and in a nested `layout-card`.
 
@@ -544,7 +579,7 @@ Appendix D also defines the manual checks, each with `card_mod: style:` directly
 
 1. `:host { display: block; --season-wheel-color-…: …; }` — the four colour defaults, built from `DEFAULT_COLORS` so that the stylesheet and the editor cannot drift apart.
 2. `ha-card { display: flex; flex-direction: column; box-sizing: border-box; overflow: hidden; }` — layout only, no variables.
-3. `:where(ha-card) { --season-wheel-…: …; }` — the 21 other variable defaults.
+3. `:where(ha-card) { --season-wheel-…: …; }` — the 24 other variable defaults.
 4. Rules for the parts (`.slice.<season>`, `.slice.current`, `.text.current .name`, `.icon ha-icon`, `.sentence` …) that only read variables.
 
 The split between `:host` and `:where(ha-card)` follows from the cascade, explained in the next two sections.
@@ -569,7 +604,7 @@ With equal specificity, the later rule wins. A plain `ha-card { --season-wheel-x
 - `ha-card { … }` — rejected: ties with card-mod's selector and wins by order (adopted stylesheet after card-mod's `<style>`).
 - `!important` — rejected: forbidden by rule 6, and it would beat card-mod even more.
 
-**Consequences:** Any rule on `ha-card` with a real selector overrides the defaults, including theme rules that target `ha-card` inside the card's shadow root. `test/other/styles.test.ts` asserts that the `:where(ha-card)` block holds exactly 21 variables and no colour.
+**Consequences:** Any rule on `ha-card` with a real selector overrides the defaults, including theme rules that target `ha-card` inside the card's shadow root. `test/other/styles.test.ts` asserts that the `:where(ha-card)` block holds exactly 24 variables and no colour.
 
 ### 5.3 Colour Defaults on the Host
 
@@ -740,7 +775,7 @@ SeasonWheel/
 │   │   ├── de.json               # German
 │   │   └── nl.json               # Dutch
 │   └── wheel/
-│       ├── geometry.ts           # viewBox, centre, radius, polar, wedgePath
+│       ├── geometry.ts           # viewBox, centre, radius, polar, wedgePath, arcPath
 │       └── render.ts             # renderWheel
 ├── test/
 │   ├── card/                     # Element tests: card, editor, Lit in jsdom
@@ -815,7 +850,7 @@ A resource can be loaded twice, for example once plain and once with a cache-bus
 - **Safari and iOS are untested.** The icons depend on `foreignObject`, which WebKit draws wrongly when its content gets its own compositing layer. The stylesheet avoids the known trigger (CSS `filter`), and `parseDate()` avoids WebKit's stricter `Date.parse()`, but the card has not been checked on a WebKit browser.
 - **Home Assistant's time zone setting is ignored.** Plain dates are parsed in the browser's time zone, dates are formatted in the browser's time zone, and the computed progress uses the browser clock. If the user profile is set to the server time zone and the browser runs in another zone, a timestamp close to midnight (for example a solstice at 20:49 UTC) can show a different day than in other Home Assistant cards. The card is consistent within itself.
 - **Home Assistant's number format setting is ignored.** `formatPercent()` follows the language, not `hass.locale.number_format`.
-- **99.5 % and above show as 100 %.** The percentage is rounded to whole numbers, so the last hours of a season read "100 %" while the progress wedge is not yet full. Likewise, below 0.5 % the text reads "0 %" and no progress wedge is drawn.
+- **99.5 % and above show as 100 %.** The percentage is rounded to whole numbers, so the last hours of a season read "100 %" while the progress line has not yet reached the end of the field. Likewise, below 0.5 % the text reads "0 %" and only the track of the progress line is drawn.
 - **Texts in three languages.** The card's texts exist in English, German and Dutch only; users of any other language get an entirely English card, including the season names, while dates and the percentage still follow their language (section 3.7).
 
 ---
@@ -882,10 +917,11 @@ If a change renames or removes a CSS variable or class name, the release notes m
 
 ## 11. Version History
 
-| Version | Date          | Changes                                                                                             |
-| ------- | ------------- | --------------------------------------------------------------------------------------------------- |
-| 1.2.0   | November 2026 | Translation files per language, Dutch, whole sentences per season, no mixed languages (section 3.7) |
-| 1.1.0   | November 2026 | Decision on period ends (shared date with the next season)                                          |
-| 1.0.0   | November 2026 | Initial version                                                                                     |
+| Version | Date          | Changes                                                                                                                                 |
+| ------- | ------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| 1.3.0   | November 2026 | Progress as a line along the rim instead of a brighter wedge (section 4.2), `arcPath()`, renamed and new progress variables and classes |
+| 1.2.0   | November 2026 | Translation files per language, Dutch, whole sentences per season, no mixed languages (section 3.7)                                     |
+| 1.1.0   | November 2026 | Decision on period ends (shared date with the next season)                                                                              |
+| 1.0.0   | November 2026 | Initial version                                                                                                                         |
 
 For release notes of the card itself, see [`RELEASENOTES.md`](RELEASENOTES.md).

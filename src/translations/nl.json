@@ -32,7 +32,7 @@
   "editor": {
     "entity": "Seizoensentiteit",
     "entity_helper": "Sensor met de toestand spring, summer, autumn of winter (SolsticeHub: Huidig seizoen)",
-    "show_progress": "Voortgang als vulling tonen",
+    "show_progress": "Voortgangslijn tonen",
     "show_percent": "Percentage tonen",
     "show_sentence": "Zin onder het wiel tonen",
     "color_spring": "Kleur lente",

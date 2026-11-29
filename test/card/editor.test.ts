@@ -136,7 +136,7 @@ describe('editor rendering', () => {
       'en',
       [
         'Season entity',
-        'Show progress as fill',
+        'Show progress line',
         'Show percentage',
         'Show sentence below the wheel',
         'Spring colour',
@@ -151,7 +151,7 @@ describe('editor rendering', () => {
       'de',
       [
         'Jahreszeit-Entität',
-        'Fortschritt als Füllung anzeigen',
+        'Fortschrittslinie anzeigen',
         'Prozentzahl anzeigen',
         'Satz unter dem Kreis anzeigen',
         'Farbe Frühling',
@@ -166,7 +166,7 @@ describe('editor rendering', () => {
       'nl',
       [
         'Seizoensentiteit',
-        'Voortgang als vulling tonen',
+        'Voortgangslijn tonen',
         'Percentage tonen',
         'Zin onder het wiel tonen',
         'Kleur lente',

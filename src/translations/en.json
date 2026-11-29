@@ -32,7 +32,7 @@
   "editor": {
     "entity": "Season entity",
     "entity_helper": "Sensor whose state is spring, summer, autumn or winter (SolsticeHub: Current season)",
-    "show_progress": "Show progress as fill",
+    "show_progress": "Show progress line",
     "show_percent": "Show percentage",
     "show_sentence": "Show sentence below the wheel",
     "color_spring": "Spring colour",

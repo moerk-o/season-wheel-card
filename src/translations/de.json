@@ -32,7 +32,7 @@
   "editor": {
     "entity": "Jahreszeit-Entität",
     "entity_helper": "Sensor mit dem Zustand spring, summer, autumn oder winter (SolsticeHub: Aktuelle Jahreszeit)",
-    "show_progress": "Fortschritt als Füllung anzeigen",
+    "show_progress": "Fortschrittslinie anzeigen",
     "show_percent": "Prozentzahl anzeigen",
     "show_sentence": "Satz unter dem Kreis anzeigen",
     "color_spring": "Farbe Frühling",

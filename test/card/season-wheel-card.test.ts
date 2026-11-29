@@ -208,7 +208,10 @@ describe('rendering the wheel', () => {
     const svg = query(card, 'ha-card > svg.wheel');
     expect(svg).not.toBeNull();
     expect(svg?.querySelector('.slice.current.autumn')).not.toBeNull();
-    expect(svg?.querySelector('.slice.progress.autumn')).not.toBeNull();
+    expect(svg?.querySelector('.slice.current.autumn')?.classList).toHaveLength(3);
+    expect(svg?.querySelector('path.progress-track')).not.toBeNull();
+    expect(svg?.querySelector('path.progress')).not.toBeNull();
+    expect(svg?.querySelector('circle.progress-dot')).not.toBeNull();
     expect(svg?.querySelector('.slice.previous.summer')).not.toBeNull();
     expect(svg?.querySelector('.slice.next.winter')).not.toBeNull();
     expect(svg?.querySelector('.slice.hidden.spring')).not.toBeNull();
@@ -324,8 +327,10 @@ describe('rendering the wheel', () => {
     const card = await renderCard(mock, { show_percent: false, show_progress: false });
 
     expect(query(card, '.percent')).toBeNull();
-    expect(query(card, '.slice.progress')).toBeNull();
-    expect(query(card, '.slice.current.solid')).not.toBeNull();
+    expect(query(card, '.progress')).toBeNull();
+    expect(query(card, '.progress-track')).toBeNull();
+    expect(query(card, '.progress-dot')).toBeNull();
+    expect(query(card, '.slice.current.autumn')).not.toBeNull();
   });
 
   test('no element in the shadow root has a style attribute (appendix D, rule 6)', async () => {

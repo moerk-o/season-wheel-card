@@ -38,11 +38,14 @@ export const cardStyles = css`
    * would win the tie and card-mod's ha-card { --season-wheel-...: ... } would have no effect.
    */
   :where(ha-card) {
-    --season-wheel-opacity-done: 0.72;
-    --season-wheel-opacity-open: 0.22;
+    --season-wheel-opacity-current: 0.72;
     --season-wheel-opacity-neighbor: 0.6;
     --season-wheel-divider-color: var(--ha-card-background, var(--card-background-color, #1d1f25));
     --season-wheel-divider-width: 2;
+    --season-wheel-progress-color: #fff;
+    --season-wheel-progress-opacity: 0.9;
+    --season-wheel-progress-track-color: rgba(20, 21, 26, 0.35);
+    --season-wheel-progress-width: 5;
     --season-wheel-text-color: #fff;
     --season-wheel-text-outline: rgba(20, 21, 26, 0.55);
     --season-wheel-text-outline-width: 3;
@@ -81,12 +84,26 @@ export const cardStyles = css`
   }
 
   .slice.current {
-    opacity: var(--season-wheel-opacity-open);
+    opacity: var(--season-wheel-opacity-current);
   }
 
-  .slice.current.solid,
-  .slice.progress {
-    opacity: var(--season-wheel-opacity-done);
+  /* Progress: a thin line along the rim of the current field, stroked so CSS sets its width. */
+  .progress-track {
+    fill: none;
+    stroke: var(--season-wheel-progress-track-color);
+    stroke-width: var(--season-wheel-progress-width);
+  }
+
+  .progress {
+    fill: none;
+    stroke: var(--season-wheel-progress-color);
+    stroke-opacity: var(--season-wheel-progress-opacity);
+    stroke-width: var(--season-wheel-progress-width);
+    stroke-linecap: butt;
+  }
+
+  .progress-dot {
+    fill: var(--season-wheel-progress-color);
   }
 
   .divider {

@@ -30,3 +30,14 @@ export function wedgePath(startDeg: number, endDeg: number): string {
     `A${fmt(RADIUS)} ${fmt(RADIUS)} 0 ${largeArc} 1 ${fmt(b.x)} ${fmt(b.y)} Z`
   );
 }
+
+/**
+ * Open arc at the given radius around CENTER, running clockwise from startDeg to endDeg, without
+ * lines to the center. Meant to be stroked, so its thickness comes from CSS.
+ */
+export function arcPath(startDeg: number, endDeg: number, radius: number): string {
+  const a = polar(radius, startDeg);
+  const b = polar(radius, endDeg);
+  const largeArc = endDeg - startDeg > 180 ? 1 : 0;
+  return `M${fmt(a.x)} ${fmt(a.y)} A${fmt(radius)} ${fmt(radius)} 0 ${largeArc} 1 ${fmt(b.x)} ${fmt(b.y)}`;
+}

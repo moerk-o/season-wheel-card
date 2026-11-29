@@ -1,6 +1,6 @@
 import { html, nothing, svg, type SVGTemplateResult, type TemplateResult } from 'lit';
 import type { WheelViewModel } from '../types.js';
-import { CENTER, RADIUS, VIEWBOX, polar, round3, wedgePath } from './geometry.js';
+import { CENTER, RADIUS, VIEWBOX, arcPath, polar, round3, wedgePath } from './geometry.js';
 
 /** Five equal parts of 72 degrees; the current season takes two of them (konzept.md appendix A). */
 const PART = 72;
@@ -8,8 +8,12 @@ const CURRENT_START = -PART;
 const CURRENT_SPAN = 2 * PART;
 const DIVIDER_ANGLES = [-2 * PART, -PART, PART, 2 * PART] as const;
 
-/** Below this fraction the progress wedge would be a hairline, so it is left out like in the mockup. */
+/** Below this fraction the progress line would be a hairline, so only its track is drawn. */
 const MIN_PROGRESS = 0.005;
+
+/** The progress line runs along the rim of the current field, centred in the mockup's 214–219 band. */
+const PROGRESS_RADIUS = 216.5;
+const PROGRESS_DOT_RADIUS = 5;
 
 /** The disc is fully visible down to this y and fades to nothing at the bottom of the viewBox. */
 const FADE_START_Y = 166;
@@ -60,28 +64,37 @@ function fadeDefs(): SVGTemplateResult {
   </defs>`;
 }
 
+/**
+ * Progress as a thin line along the rim of the current field (entscheidungen.md point 21): a dark
+ * track over the whole field and a light line from its start to the progress angle, with a dot.
+ * Drawn after the dividers, unlike the mockup, so that the divider at +72 degrees does not cut
+ * through the dot at 100 %.
+ */
+function progressLine(vm: WheelViewModel): SVGTemplateResult | typeof nothing {
+  if (!vm.showProgress || vm.progress === undefined) {
+    return nothing;
+  }
+  const fraction = Math.min(Math.max(vm.progress, 0), 1);
+  const track = svg`<path class="progress-track" d=${arcPath(CURRENT_START, CURRENT_START + CURRENT_SPAN, PROGRESS_RADIUS)}></path>`;
+  if (fraction <= MIN_PROGRESS) {
+    return track;
+  }
+  const angle = CURRENT_START + CURRENT_SPAN * fraction;
+  const dot = polar(PROGRESS_RADIUS, angle);
+  return svg`${track}
+    <path class="progress" d=${arcPath(CURRENT_START, angle, PROGRESS_RADIUS)}></path>
+    <circle class="progress-dot" cx=${round3(dot.x)} cy=${round3(dot.y)} r=${PROGRESS_DOT_RADIUS}></circle>`;
+}
+
 function disc(vm: WheelViewModel): SVGTemplateResult {
   const { current, previous, next, hidden } = vm;
-  const hasProgress = vm.showProgress && vm.progress !== undefined;
-  // Without a progress fill the whole current field reads as reached ("done" opacity).
-  const baseClasses = `slice current ${current.id}${hasProgress ? '' : ' solid'}`;
-  const fraction = Math.min(Math.max(vm.progress ?? 0, 0), 1);
-  const progressWedge =
-    hasProgress && fraction > MIN_PROGRESS
-      ? slice(
-          `slice progress ${current.id}`,
-          CURRENT_START,
-          CURRENT_START + CURRENT_SPAN * fraction
-        )
-      : nothing;
-
   return svg`<g class="disc" mask=${`url(#${FADE_MASK_ID})`}>
     ${slice(`slice previous ${previous.id}`, -2 * PART, -PART)}
     ${slice(`slice next ${next.id}`, PART, 2 * PART)}
     ${slice(`slice hidden ${hidden.id}`, 2 * PART, 3 * PART)}
-    ${slice(baseClasses, CURRENT_START, CURRENT_START + CURRENT_SPAN)}
-    ${progressWedge}
+    ${slice(`slice current ${current.id}`, CURRENT_START, CURRENT_START + CURRENT_SPAN)}
     ${DIVIDER_ANGLES.map(divider)}
+    ${progressLine(vm)}
   </g>`;
 }
 

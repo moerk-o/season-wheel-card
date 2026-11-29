@@ -8,7 +8,7 @@
 
 ## What the card shows
 
-The current season sits at the top of the wheel and takes twice the space of the others. The previous season is on the left, the next one on the right, the fourth fades out at the bottom. The top field fills clockwise with the progress of the season and shows icon, name, percentage and the period. A sentence below the wheel sums it up: "It is autumn, from 23.09.2026 to 21.12.2026. Next comes winter."
+The current season sits at the top of the wheel and takes twice the space of the others. The previous season is on the left, the next one on the right, the fourth fades out at the bottom. The top field shows the progress of the season as a line along its rim, running clockwise up to a dot, and shows icon, name, percentage and the period. A sentence below the wheel sums it up: "It is autumn, from 23.09.2026 to 21.12.2026. Next comes winter."
 
 When the season changes, the wheel moves on by one position. The card only displays data: it does not calculate seasons, and tapping it does nothing.
 
@@ -64,7 +64,7 @@ When the card is added from the card picker, it preselects a SolsticeHub season 
 | Option          | Type    | Default                         | Description                                                                            |
 | --------------- | ------- | ------------------------------- | -------------------------------------------------------------------------------------- |
 | `entity`        | string  | required                        | Entity with the current season (`spring`, `summer`, `autumn`, `winter`)                |
-| `show_progress` | boolean | `true`                          | Progress as fill of the top field; with `false` the field is one solid colour          |
+| `show_progress` | boolean | `true`                          | Progress as a line along the rim of the top field                                      |
 | `show_percent`  | boolean | `true`                          | Percentage as text in the top field                                                    |
 | `show_sentence` | boolean | `true`                          | Sentence below the wheel                                                               |
 | `colors`        | map     | see below                       | Colour per season, any CSS colour                                                      |
@@ -81,7 +81,7 @@ When the card is added from the card picker, it preselects a SolsticeHub season 
 | autumn | `#ff9f43` | `mdi:leaf`                |
 | winter | `#54a0ff` | `mdi:snowflake`           |
 
-The three switches are independent of each other; every combination is allowed, for example the fill without the percentage or the percentage without the fill.
+The three switches are independent of each other; every combination is allowed, for example the progress line without the percentage or the percentage without the progress line.
 
 ### Using other data sources
 
@@ -138,14 +138,14 @@ Each source reads the state of the entity, or the attribute given in `attribute`
 | ---------------------------------------------------------- | --------------------------------------------------------------------- |
 | No dates                                                   | The wheel without date lines and without the sentence.                |
 | No progress, but start and end of the current season known | The progress is calculated from the two dates and updated every hour. |
-| Neither progress nor dates                                 | The top field is one solid colour, without percentage.                |
+| Neither progress nor dates                                 | No progress line and no percentage.                                   |
 | Entity missing or unavailable                              | The usual Home Assistant warning instead of the wheel.                |
 | Entity state is not a season                               | A warning that the entity has no season state.                        |
 | No entity selected                                         | A hint to select an entity.                                           |
 
 ## Visual editor
 
-The visual editor offers the season entity, the three switches for progress fill, percentage and sentence, and the four season colours. The options `progress`, `seasons` and `icons` can only be set in YAML.
+The visual editor offers the season entity, the three switches for progress line, percentage and sentence, and the four season colours. The options `progress`, `seasons` and `icons` can only be set in YAML.
 
 ## Languages
 
@@ -173,33 +173,36 @@ The CSS variables and class names below are part of the card's interface. They o
 
 Set the variables on `ha-card`. Sizes inside the wheel are in units of the 460 × 350 drawing and scale with the card width; the sentence sizes are regular CSS sizes.
 
-| Variable                                     | Default                                                            | Applies to                                                                  |
-| -------------------------------------------- | ------------------------------------------------------------------ | --------------------------------------------------------------------------- |
-| `--season-wheel-color-spring`                | `#4cd137`                                                          | Colour of spring                                                            |
-| `--season-wheel-color-summer`                | `#fbc531`                                                          | Colour of summer                                                            |
-| `--season-wheel-color-autumn`                | `#ff9f43`                                                          | Colour of autumn                                                            |
-| `--season-wheel-color-winter`                | `#54a0ff`                                                          | Colour of winter                                                            |
-| `--season-wheel-opacity-done`                | `0.72`                                                             | Reached part of the current season; the whole top field when it has no fill |
-| `--season-wheel-opacity-open`                | `0.22`                                                             | Remaining part of the current season                                        |
-| `--season-wheel-opacity-neighbor`            | `0.6`                                                              | Previous, next and fourth season                                            |
-| `--season-wheel-divider-color`               | `var(--ha-card-background, var(--card-background-color, #1d1f25))` | Lines between the wedges                                                    |
-| `--season-wheel-divider-width`               | `2`                                                                | Width of the lines between the wedges                                       |
-| `--season-wheel-text-color`                  | `#fff`                                                             | Text and icons in the wheel                                                 |
-| `--season-wheel-text-outline`                | `rgba(20, 21, 26, 0.55)`                                           | Outline of the text and shadow of the icons in the wheel                    |
-| `--season-wheel-text-outline-width`          | `3`                                                                | Outline width of the current season's text                                  |
-| `--season-wheel-text-outline-width-neighbor` | `2`                                                                | Outline width of the previous and next season's text                        |
-| `--season-wheel-font-name`                   | `26px`                                                             | Name of the current season                                                  |
-| `--season-wheel-font-percent`                | `20px`                                                             | Percentage                                                                  |
-| `--season-wheel-font-date`                   | `14px`                                                             | Start and end date of the current season                                    |
-| `--season-wheel-font-until`                  | `12px`                                                             | The word "until"                                                            |
-| `--season-wheel-font-neighbor-name`          | `14px`                                                             | Name of the previous and next season                                        |
-| `--season-wheel-font-neighbor-range`         | `11.5px`                                                           | Period of the previous and next season                                      |
-| `--season-wheel-icon-size`                   | `32px`                                                             | Icon of the current season                                                  |
-| `--season-wheel-icon-size-neighbor`          | `22px`                                                             | Icons of the previous and next season                                       |
-| `--season-wheel-sentence-color`              | `var(--primary-text-color, #e8e8ee)`                               | First line of the sentence                                                  |
-| `--season-wheel-sentence-next-color`         | `var(--secondary-text-color, #9a9aa8)`                             | Second line of the sentence ("Next comes …")                                |
-| `--season-wheel-font-sentence`               | `15px`                                                             | First line of the sentence                                                  |
-| `--season-wheel-font-sentence-next`          | `13px`                                                             | Second line of the sentence                                                 |
+| Variable                                     | Default                                                            | Applies to                                                          |
+| -------------------------------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------- |
+| `--season-wheel-color-spring`                | `#4cd137`                                                          | Colour of spring                                                    |
+| `--season-wheel-color-summer`                | `#fbc531`                                                          | Colour of summer                                                    |
+| `--season-wheel-color-autumn`                | `#ff9f43`                                                          | Colour of autumn                                                    |
+| `--season-wheel-color-winter`                | `#54a0ff`                                                          | Colour of winter                                                    |
+| `--season-wheel-opacity-current`             | `0.72`                                                             | The current season's field at the top                               |
+| `--season-wheel-opacity-neighbor`            | `0.6`                                                              | Previous, next and fourth season                                    |
+| `--season-wheel-divider-color`               | `var(--ha-card-background, var(--card-background-color, #1d1f25))` | Lines between the wedges                                            |
+| `--season-wheel-divider-width`               | `2`                                                                | Width of the lines between the wedges                               |
+| `--season-wheel-progress-color`              | `#fff`                                                             | Progress line and its dot                                           |
+| `--season-wheel-progress-opacity`            | `0.9`                                                              | Opacity of the progress line (the dot stays opaque)                 |
+| `--season-wheel-progress-track-color`        | `rgba(20, 21, 26, 0.35)`                                           | Track along the whole rim of the top field, under the progress line |
+| `--season-wheel-progress-width`              | `5`                                                                | Width of the progress line and its track                            |
+| `--season-wheel-text-color`                  | `#fff`                                                             | Text and icons in the wheel                                         |
+| `--season-wheel-text-outline`                | `rgba(20, 21, 26, 0.55)`                                           | Outline of the text and shadow of the icons in the wheel            |
+| `--season-wheel-text-outline-width`          | `3`                                                                | Outline width of the current season's text                          |
+| `--season-wheel-text-outline-width-neighbor` | `2`                                                                | Outline width of the previous and next season's text                |
+| `--season-wheel-font-name`                   | `26px`                                                             | Name of the current season                                          |
+| `--season-wheel-font-percent`                | `20px`                                                             | Percentage                                                          |
+| `--season-wheel-font-date`                   | `14px`                                                             | Start and end date of the current season                            |
+| `--season-wheel-font-until`                  | `12px`                                                             | The word "until"                                                    |
+| `--season-wheel-font-neighbor-name`          | `14px`                                                             | Name of the previous and next season                                |
+| `--season-wheel-font-neighbor-range`         | `11.5px`                                                           | Period of the previous and next season                              |
+| `--season-wheel-icon-size`                   | `32px`                                                             | Icon of the current season                                          |
+| `--season-wheel-icon-size-neighbor`          | `22px`                                                             | Icons of the previous and next season                               |
+| `--season-wheel-sentence-color`              | `var(--primary-text-color, #e8e8ee)`                               | First line of the sentence                                          |
+| `--season-wheel-sentence-next-color`         | `var(--secondary-text-color, #9a9aa8)`                             | Second line of the sentence ("Next comes …")                        |
+| `--season-wheel-font-sentence`               | `15px`                                                             | First line of the sentence                                          |
+| `--season-wheel-font-sentence-next`          | `13px`                                                             | Second line of the sentence                                         |
 
 The option `colors` sets the same colour variables. When both are set, the value from card-mod wins.
 
@@ -208,13 +211,14 @@ The option `colors` sets the same colour variables. When both are set, the value
 | Class                                       | Element                                                                                                                           |
 | ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
 | `.wheel`                                    | The SVG with the wheel                                                                                                            |
-| `.disc`                                     | Group of all wedges and dividers; the fade towards the bottom applies to it                                                       |
+| `.disc`                                     | Group of all wedges, dividers and the progress line; the fade towards the bottom applies to it                                    |
 | `.slice`                                    | Every wedge                                                                                                                       |
 | `.current`, `.previous`, `.next`, `.hidden` | Position of a wedge (`.hidden` is the fourth season at the bottom); `.current`, `.previous` and `.next` also mark the text groups |
 | `.spring`, `.summer`, `.autumn`, `.winter`  | Season of a wedge                                                                                                                 |
-| `.progress`                                 | Reached part of the current season (a `.slice` with the season class, without `.current`)                                         |
-| `.solid`                                    | Added to the current season's wedge when it has no fill (`show_progress: false` or no progress known)                             |
 | `.divider`                                  | Lines between the wedges                                                                                                          |
+| `.progress-track`                           | Track along the whole rim of the top field (an unfilled `path`, drawn with `stroke`)                                              |
+| `.progress`                                 | Progress line from the left edge of the top field to the current progress (an unfilled `path`, drawn with `stroke`)               |
+| `.progress-dot`                             | Dot at the end of the progress line (a `circle`)                                                                                  |
 | `.text`                                     | Text group of a season: `.text.current`, `.text.neighbor.previous`, `.text.neighbor.next`                                         |
 | `.neighbor`                                 | Text groups of the previous and next season                                                                                       |
 | `.icon`                                     | Icon of a season (contains an `ha-icon`)                                                                                          |
@@ -228,6 +232,8 @@ The option `colors` sets the same colour variables. When both are set, the value
 | `.hint`                                     | Hint shown when no entity is selected                                                                                             |
 
 Text inside the wheel is SVG text: change its colour with `fill` or `--season-wheel-text-color`, not with `color`.
+
+Without a known progress or with `show_progress: false`, the card draws none of `.progress-track`, `.progress` and `.progress-dot`. At 0 % it draws the track only.
 
 ### Examples
 

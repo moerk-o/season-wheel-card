@@ -228,9 +228,9 @@ const EXPECTED: ReadonlyArray<[TranslationKey, string, string, string]> = [
   ],
   [
     'editor.show_progress',
-    'Show progress as fill',
-    'Fortschritt als Füllung anzeigen',
-    'Voortgang als vulling tonen',
+    'Show progress line',
+    'Fortschrittslinie anzeigen',
+    'Voortgangslijn tonen',
   ],
   ['editor.show_percent', 'Show percentage', 'Prozentzahl anzeigen', 'Percentage tonen'],
   [

@@ -1,6 +1,6 @@
 import { render } from 'lit';
 import { SEASON_ORDER, type SeasonId, type WheelViewModel } from '../../src/types';
-import { RADIUS, wedgePath } from '../../src/wheel/geometry';
+import { RADIUS, arcPath, polar, wedgePath } from '../../src/wheel/geometry';
 import { FADE_GRADIENT_ID, FADE_MASK_ID, renderWheel } from '../../src/wheel/render';
 
 const NAMES: Record<SeasonId, string> = {
@@ -125,13 +125,14 @@ describe('renderWheel: svg frame', () => {
     expect(FADE_GRADIENT_ID).toBe('season-wheel-fade-gradient');
   });
 
-  test('slices and dividers sit in the masked disc group, text groups above it', () => {
+  test('slices, progress line and dividers sit in the masked disc group, text groups above it', () => {
     const svgElement = renderToSvg(makeViewModel());
     const disc = get(svgElement, 'g.disc');
     expect(disc.getAttribute('mask')).toBe('url(#season-wheel-fade)');
-    expect(svgElement.querySelectorAll('.slice')).toHaveLength(5);
-    expect(disc.querySelectorAll('.slice')).toHaveLength(5);
+    expect(svgElement.querySelectorAll('.slice')).toHaveLength(4);
+    expect(disc.querySelectorAll('.slice')).toHaveLength(4);
     expect(disc.querySelectorAll('line.divider')).toHaveLength(4);
+    expect(disc.querySelectorAll('.progress-track, .progress, .progress-dot')).toHaveLength(3);
     for (const text of Array.from(svgElement.querySelectorAll('.text'))) {
       expect(disc.contains(text)).toBe(false);
     }
@@ -147,95 +148,62 @@ describe('renderWheel: svg frame', () => {
   });
 });
 
+/** Radius of the progress line: the centre of the mockup's 214..219 rim band (variant F). */
+const PROGRESS_RADIUS = 216.5;
+
+const r3 = (value: number): number => Math.round(value * 1000) / 1000;
+
 describe('renderWheel: slices', () => {
-  const cases: [SeasonId, number | undefined][] = [];
-  for (const season of SEASON_ORDER) {
-    for (const progress of [0, 0.5, 1, undefined]) {
-      cases.push([season, progress]);
+  test.each(SEASON_ORDER)(
+    '%s as current: neighbour slices and the full current field',
+    (currentId) => {
+      const disc = get(renderToSvg(makeViewModel(currentId)), 'g.disc');
+      const index = SEASON_ORDER.indexOf(currentId);
+
+      const previous = get(disc, 'path.slice.previous');
+      const next = get(disc, 'path.slice.next');
+      const hidden = get(disc, 'path.slice.hidden');
+      const current = get(disc, 'path.slice.current');
+      expect(classesOf(previous)).toEqual(['previous', seasonAt(index - 1), 'slice'].sort());
+      expect(classesOf(next)).toEqual(['next', seasonAt(index + 1), 'slice'].sort());
+      expect(classesOf(hidden)).toEqual(['hidden', seasonAt(index + 2), 'slice'].sort());
+      expect(classesOf(current)).toEqual(['current', currentId, 'slice'].sort());
+
+      expect(previous.getAttribute('d')).toBe(wedgePath(-144, -72));
+      expect(next.getAttribute('d')).toBe(wedgePath(72, 144));
+      expect(hidden.getAttribute('d')).toBe(wedgePath(144, 216));
+      expect(current.getAttribute('d')).toBe(wedgePath(-72, 72));
     }
-  }
+  );
 
-  test.each(cases)('%s as current with progress %p', (currentId, progress) => {
-    const vm = makeViewModel(currentId, { progress });
-    const disc = get(renderToSvg(vm), 'g.disc');
-    const index = SEASON_ORDER.indexOf(currentId);
-
-    const previous = get(disc, 'path.slice.previous');
-    const next = get(disc, 'path.slice.next');
-    const hidden = get(disc, 'path.slice.hidden');
-    const base = get(disc, 'path.slice.current');
-    expect(classesOf(previous)).toEqual(['previous', seasonAt(index - 1), 'slice'].sort());
-    expect(classesOf(next)).toEqual(['next', seasonAt(index + 1), 'slice'].sort());
-    expect(classesOf(hidden)).toEqual(['hidden', seasonAt(index + 2), 'slice'].sort());
-    const baseClasses = ['current', currentId, 'slice'];
-    if (progress === undefined) {
-      baseClasses.push('solid');
-    }
-    expect(classesOf(base)).toEqual(baseClasses.sort());
-
-    expect(previous.getAttribute('d')).toBe(wedgePath(-144, -72));
-    expect(next.getAttribute('d')).toBe(wedgePath(72, 144));
-    expect(hidden.getAttribute('d')).toBe(wedgePath(144, 216));
-    expect(base.getAttribute('d')).toBe(wedgePath(-72, 72));
-
-    const progressWedge = disc.querySelector('path.slice.progress');
-    if (progress === undefined || progress === 0) {
-      expect(progressWedge).toBeNull();
-    } else {
-      expect(progressWedge).not.toBeNull();
-      expect(classesOf(progressWedge as Element)).toEqual(['progress', currentId, 'slice'].sort());
-      expect(progressWedge?.getAttribute('d')).toBe(wedgePath(-72, -72 + 144 * progress));
-    }
-  });
-
-  test('draws in mockup order: previous, next, hidden, current base, progress, then dividers', () => {
+  // The mockup draws the dividers last; here they come before the progress line, so that the
+  // divider at +72 degrees does not cut through the dot at 100 %.
+  test('draws neighbours, current, dividers, then track, line and dot on top', () => {
     const disc = get(renderToSvg(makeViewModel()), 'g.disc');
     const order = Array.from(disc.children).map((child) =>
-      child.tagName === 'line' ? 'divider' : (child.getAttribute('class') ?? '')
+      child.tagName === 'line' ? 'divider' : `${child.tagName} ${child.getAttribute('class') ?? ''}`
     );
     expect(order).toEqual([
-      'slice previous summer',
-      'slice next winter',
-      'slice hidden spring',
-      'slice current autumn',
-      'slice progress autumn',
+      'path slice previous summer',
+      'path slice next winter',
+      'path slice hidden spring',
+      'path slice current autumn',
       'divider',
       'divider',
       'divider',
       'divider',
+      'path progress-track',
+      'path progress',
+      'circle progress-dot',
     ]);
   });
 
   test('autumn at 75 % matches the mockup keil function', () => {
     const disc = get(renderToSvg(makeViewModel('autumn', { progress: 0.75 })), 'g.disc');
-    expect(get(disc, '.slice.progress').getAttribute('d')).toBe(mockupKeil(-72, -72 + 144 * 0.75));
     expect(get(disc, '.slice.current').getAttribute('d')).toBe(mockupKeil(-72, 72));
     expect(get(disc, '.slice.previous').getAttribute('d')).toBe(mockupKeil(-144, -72));
     expect(get(disc, '.slice.next').getAttribute('d')).toBe(mockupKeil(72, 144));
     expect(get(disc, '.slice.hidden').getAttribute('d')).toBe(mockupKeil(144, 216));
-  });
-
-  test('showProgress false: no progress wedge and the base wedge is solid', () => {
-    const disc = get(renderToSvg(makeViewModel('winter', { showProgress: false })), 'g.disc');
-    expect(disc.querySelector('.slice.progress')).toBeNull();
-    expect(classesOf(get(disc, '.slice.current'))).toContain('solid');
-  });
-
-  test('progress at the 0.005 threshold draws no wedge, just above it does', () => {
-    const atThreshold = get(renderToSvg(makeViewModel('spring', { progress: 0.005 })), 'g.disc');
-    expect(atThreshold.querySelector('.slice.progress')).toBeNull();
-    expect(classesOf(get(atThreshold, '.slice.current'))).not.toContain('solid');
-
-    const above = get(renderToSvg(makeViewModel('spring', { progress: 0.006 })), 'g.disc');
-    expect(get(above, '.slice.progress').getAttribute('d')).toBe(wedgePath(-72, -72 + 144 * 0.006));
-  });
-
-  test('progress outside 0..1 is clamped to the current field', () => {
-    const over = get(renderToSvg(makeViewModel('summer', { progress: 1.4 })), 'g.disc');
-    expect(get(over, '.slice.progress').getAttribute('d')).toBe(wedgePath(-72, 72));
-
-    const under = get(renderToSvg(makeViewModel('summer', { progress: -0.2 })), 'g.disc');
-    expect(under.querySelector('.slice.progress')).toBeNull();
   });
 
   test('dividers run from the center to the rim at -144, -72, 72 and 144 degrees', () => {
@@ -256,6 +224,94 @@ describe('renderWheel: slices', () => {
       ];
     });
     expect(ends).toEqual(expected);
+  });
+});
+
+describe('renderWheel: progress line on the rim', () => {
+  type Expectation = 'none' | 'track' | 'line';
+  const cases: [SeasonId, number | undefined, boolean, Expectation][] = [];
+  for (const season of SEASON_ORDER) {
+    cases.push([season, 0, true, 'track']);
+    cases.push([season, 0.003, true, 'track']);
+    cases.push([season, 0.5, true, 'line']);
+    cases.push([season, 1, true, 'line']);
+    cases.push([season, undefined, true, 'none']);
+    cases.push([season, 0.5, false, 'none']);
+  }
+
+  test.each(cases)(
+    '%s with progress %p and showProgress %p draws %s',
+    (currentId, progress, showProgress, expected) => {
+      const disc = get(renderToSvg(makeViewModel(currentId, { progress, showProgress })), 'g.disc');
+      const track = disc.querySelector('.progress-track');
+      const progressLine = disc.querySelector('.progress');
+      const dot = disc.querySelector('.progress-dot');
+
+      // The current field looks the same with and without progress.
+      const current = get(disc, 'path.slice.current');
+      expect(classesOf(current)).toEqual(['current', currentId, 'slice'].sort());
+      expect(current.getAttribute('d')).toBe(wedgePath(-72, 72));
+      expect(disc.querySelectorAll('.slice')).toHaveLength(4);
+
+      if (expected === 'none') {
+        expect([track, progressLine, dot]).toEqual([null, null, null]);
+        return;
+      }
+      expect(track?.tagName).toBe('path');
+      expect(classesOf(track as Element)).toEqual(['progress-track']);
+      expect(track?.getAttribute('d')).toBe(arcPath(-72, 72, PROGRESS_RADIUS));
+      if (expected === 'track') {
+        expect([progressLine, dot]).toEqual([null, null]);
+        return;
+      }
+      const angle = -72 + 144 * (progress as number);
+      expect(progressLine?.tagName).toBe('path');
+      expect(classesOf(progressLine as Element)).toEqual(['progress']);
+      expect(progressLine?.getAttribute('d')).toBe(arcPath(-72, angle, PROGRESS_RADIUS));
+      const center = polar(PROGRESS_RADIUS, angle);
+      expect(dot?.tagName).toBe('circle');
+      expect(classesOf(dot as Element)).toEqual(['progress-dot']);
+      expect([dot?.getAttribute('cx'), dot?.getAttribute('cy'), dot?.getAttribute('r')]).toEqual([
+        String(r3(center.x)),
+        String(r3(center.y)),
+        '5',
+      ]);
+    }
+  );
+
+  test('the line and dot of autumn at 75 % sit where the mockup draws them', () => {
+    const disc = get(renderToSvg(makeViewModel('autumn', { progress: 0.75 })), 'g.disc');
+    // -72 + 144 * 0.75 = 36 degrees on the radius 216.5 circle around (230, 236).
+    expect(get(disc, '.progress').getAttribute('d')).toBe(
+      'M24.096 169.098 A216.5 216.5 0 0 1 357.256 60.848'
+    );
+    const dot = get(disc, '.progress-dot');
+    expect([dot.getAttribute('cx'), dot.getAttribute('cy')]).toEqual(['357.256', '60.848']);
+  });
+
+  test('progress at the 0.005 threshold draws only the track, just above it the line too', () => {
+    const atThreshold = get(renderToSvg(makeViewModel('spring', { progress: 0.005 })), 'g.disc');
+    expect(atThreshold.querySelector('.progress-track')).not.toBeNull();
+    expect(atThreshold.querySelector('.progress')).toBeNull();
+    expect(atThreshold.querySelector('.progress-dot')).toBeNull();
+
+    const above = get(renderToSvg(makeViewModel('spring', { progress: 0.006 })), 'g.disc');
+    expect(get(above, '.progress').getAttribute('d')).toBe(
+      arcPath(-72, -72 + 144 * 0.006, PROGRESS_RADIUS)
+    );
+    expect(above.querySelector('.progress-dot')).not.toBeNull();
+  });
+
+  test('progress outside 0..1 is clamped to the current field', () => {
+    const over = get(renderToSvg(makeViewModel('summer', { progress: 1.4 })), 'g.disc');
+    expect(get(over, '.progress').getAttribute('d')).toBe(arcPath(-72, 72, PROGRESS_RADIUS));
+    const overDot = get(over, '.progress-dot');
+    expect(overDot.getAttribute('cx')).toBe(String(r3(polar(PROGRESS_RADIUS, 72).x)));
+
+    const under = get(renderToSvg(makeViewModel('summer', { progress: -0.2 })), 'g.disc');
+    expect(under.querySelector('.progress-track')).not.toBeNull();
+    expect(under.querySelector('.progress')).toBeNull();
+    expect(under.querySelector('.progress-dot')).toBeNull();
   });
 });
 
@@ -384,6 +440,8 @@ describe('renderWheel: card-mod rules (konzept.md appendix D)', () => {
     'stroke',
     'stroke-width',
     'stroke-opacity',
+    'stroke-linecap',
+    'stroke-dasharray',
     'font-size',
     'font-weight',
     'font-family',
@@ -393,6 +451,7 @@ describe('renderWheel: card-mod rules (konzept.md appendix D)', () => {
   const variants: [string, WheelViewModel][] = [
     ['full', makeViewModel()],
     ['no progress', makeViewModel('spring', { progress: undefined, showPercent: false })],
+    ['progress 0', makeViewModel('winter', { progress: 0 })],
   ];
 
   test.each(variants)('%s: no element carries a style attribute', (_label, vm) => {
@@ -417,11 +476,19 @@ describe('renderWheel: card-mod rules (konzept.md appendix D)', () => {
     }
   );
 
+  // r is geometry (appendix D, rule 6), like cx and cy; the dot's look comes from CSS only.
+  test('the progress dot carries only its class and geometry, r included', () => {
+    const dot = get(renderToSvg(makeViewModel()), 'circle.progress-dot');
+    expect(dot.getAttributeNames().sort()).toEqual(['class', 'cx', 'cy', 'r']);
+  });
+
   test('every drawn part carries its documented class', () => {
     const svgElement = renderToSvg(makeViewModel());
     for (const selector of [
       '.slice.current',
-      '.slice.progress',
+      '.progress-track',
+      '.progress',
+      '.progress-dot',
       '.slice.previous',
       '.slice.next',
       '.slice.hidden',

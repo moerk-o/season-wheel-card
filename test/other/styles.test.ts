@@ -61,14 +61,17 @@ describe('cardStyles: CSS custom properties', () => {
   });
 
   test.each([
-    ['--season-wheel-opacity-done', '0.72'],
-    ['--season-wheel-opacity-open', '0.22'],
+    ['--season-wheel-opacity-current', '0.72'],
     ['--season-wheel-opacity-neighbor', '0.6'],
     [
       '--season-wheel-divider-color',
       'var(--ha-card-background, var(--card-background-color, #1d1f25))',
     ],
     ['--season-wheel-divider-width', '2'],
+    ['--season-wheel-progress-color', '#fff'],
+    ['--season-wheel-progress-opacity', '0.9'],
+    ['--season-wheel-progress-track-color', 'rgba(20, 21, 26, 0.35)'],
+    ['--season-wheel-progress-width', '5'],
     ['--season-wheel-text-color', '#fff'],
     ['--season-wheel-text-outline', 'rgba(20, 21, 26, 0.55)'],
     ['--season-wheel-text-outline-width', '3'],
@@ -92,8 +95,8 @@ describe('cardStyles: CSS custom properties', () => {
   test('the defaults are declared on ha-card with zero specificity so card-mod can override them', () => {
     const block = /:where\(ha-card\)\s*{([^}]*)}/.exec(text)?.[1] ?? '';
     const names = Array.from(block.matchAll(/(--season-wheel-[\w-]+):/g), (match) => match[1]);
-    expect(names).toHaveLength(21);
-    expect(new Set(names).size).toBe(21);
+    expect(names).toHaveLength(24);
+    expect(new Set(names).size).toBe(24);
     expect(names.some((name) => name?.startsWith('--season-wheel-color-'))).toBe(false);
   });
 
@@ -106,6 +109,13 @@ describe('cardStyles: CSS custom properties', () => {
     const all = Array.from(text.matchAll(/(--season-wheel-color-[\w-]+):/g));
     expect(all).toHaveLength(4);
   });
+
+  test.each(['--season-wheel-opacity-done', '--season-wheel-opacity-open'])(
+    'the replaced variable %s is gone',
+    (name) => {
+      expect(text).not.toContain(name);
+    }
+  );
 
   test('every --season-wheel-* variable that is used is also declared', () => {
     const used = new Set(Array.from(text.matchAll(/var\((--season-wheel-[\w-]+)\)/g), (m) => m[1]));
@@ -120,14 +130,34 @@ describe('cardStyles: wheel rules', () => {
     expect(text).toContain(`.slice.${season} { fill: var(--season-wheel-color-${season}); }`);
   });
 
-  test('current, solid, progress and neighbour slices use the three opacities', () => {
-    expect(text).toMatch(/\.slice\.current\s*{\s*opacity: var\(--season-wheel-opacity-open\);/);
+  test('the current and neighbour slices use their opacities, nothing is solid any more', () => {
     expect(text).toMatch(
-      /\.slice\.current\.solid,\s*\.slice\.progress\s*{\s*opacity: var\(--season-wheel-opacity-done\);/
+      /\.slice\.current\s*{\s*opacity: var\(--season-wheel-opacity-current\);\s*}/
     );
     expect(text).toMatch(
       /\.slice\.previous,\s*\.slice\.next,\s*\.slice\.hidden\s*{\s*opacity: var\(--season-wheel-opacity-neighbor\);/
     );
+    expect(text).not.toContain('.solid');
+    expect(text).not.toContain('.slice.progress');
+  });
+
+  test('the progress track is an unfilled stroke in the track colour', () => {
+    const block = /\.progress-track\s*{([^}]*)}/.exec(text)?.[1] ?? '';
+    expect(block).toMatch(
+      /^\s*fill: none;\s*stroke: var\(--season-wheel-progress-track-color\);\s*stroke-width: var\(--season-wheel-progress-width\);\s*$/
+    );
+  });
+
+  test('the progress line is an unfilled stroke with butt caps in the progress colour', () => {
+    const block = /\.progress\s*{([^}]*)}/.exec(text)?.[1] ?? '';
+    expect(block).toMatch(
+      /^\s*fill: none;\s*stroke: var\(--season-wheel-progress-color\);\s*stroke-opacity: var\(--season-wheel-progress-opacity\);\s*stroke-width: var\(--season-wheel-progress-width\);\s*stroke-linecap: butt;\s*$/
+    );
+  });
+
+  test('the progress dot is filled with the progress colour', () => {
+    const block = /\.progress-dot\s*{([^}]*)}/.exec(text)?.[1] ?? '';
+    expect(block).toMatch(/^\s*fill: var\(--season-wheel-progress-color\);\s*$/);
   });
 
   test('neighbour text has a thinner outline painted behind the glyphs', () => {
