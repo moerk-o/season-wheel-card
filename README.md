@@ -57,7 +57,7 @@ entity: sensor.four_seasons_astronomical_current_season
 
 The card reads the season and the attribute `season_progress` from this entity and finds the four date sensors (spring equinox, summer solstice, autumn equinox, winter solstice) on the same SolsticeHub device by itself.
 
-When the card is added from the card picker, it preselects a SolsticeHub season entity if there is one.
+When the card is added from the card picker, it preselects the current season sensor of a SolsticeHub calendar if there is one.
 
 ### Options
 
@@ -146,6 +146,10 @@ Each source reads the state of the entity, or the attribute given in `attribute`
 ## Visual editor
 
 The visual editor offers the season entity, the three switches for progress line, percentage and sentence, and the four season colours. The options `progress`, `seasons` and `icons` can only be set in YAML.
+
+![Visual editor of the Season Wheel Card with the entity, the display switches, the season colours and the live preview](screenshot-editor.png)
+
+When you add the card from the card picker, it preselects the current season sensor of a SolsticeHub calendar, so the preview shows the full wheel right away. Every change in the editor shows up in the preview at once.
 
 ## Languages
 

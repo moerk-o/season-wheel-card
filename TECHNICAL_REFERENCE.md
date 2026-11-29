@@ -150,7 +150,7 @@ The code is split into four layers on top of shared types, with one-way dependen
 
 For `entity_missing` and `entity_unavailable` the warning text comes from Home Assistant's own keys `ui.panel.lovelace.warning.entity_not_found` and `ui.panel.lovelace.warning.entity_unavailable` via `hass.localize`, so it reads like the warnings of built-in cards. `invalid_state` has no Home Assistant key; for it, and whenever `localize` is missing or returns an empty string, the card's own text from the translation files (`warning.*`) is used.
 
-`getStubConfig(hass, entities, entitiesFallback)` looks through `entities`, then `entitiesFallback`, then all states for an entity whose state is a season id, and prefers one with a `season_progress` attribute (a SolsticeHub "current season" sensor). Without a match it returns `entity: ''`, which renders the hint.
+`getStubConfig(hass, entities, entitiesFallback)` looks through `entities`, then `entitiesFallback`, then all states for an entity whose state is a season id and ranks the matches: first the current season sensor of a SolsticeHub calendar (registry entry with platform `solsticehub` and translation key `current_season`, whose date sensors can be discovered), then any sensor with a `season_progress` attribute, then any entity with a season state. Within a rank the first match wins. Without a match it returns `entity: ''`, which renders the hint. The ranking matters on systems that also run older season integrations with a `season_progress` attribute: picking one of those gave a preview without dates.
 
 `getCardSize()` returns 7 and `getGridOptions()` returns `{ columns: 12, rows: 'auto', min_columns: 6 }`. Both are suggestions only (section 5.1, rule 3).
 
@@ -794,7 +794,7 @@ SeasonWheel/
 ├── .prettierrc
 ├── .nvmrc                        # Node 24
 ├── hacs.json
-└── README.md, RELEASENOTES.md, TECHNICAL_REFERENCE.md, LICENSE (MIT), THIRD_PARTY_LICENSES.md (Lit, BSD 3-Clause), screenshot.png
+└── README.md, RELEASENOTES.md, TECHNICAL_REFERENCE.md, LICENSE (MIT), THIRD_PARTY_LICENSES.md (Lit, BSD 3-Clause), screenshot.png, screenshot-editor.png
 ```
 
 ### 7.4 Dependencies
