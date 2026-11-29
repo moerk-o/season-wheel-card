@@ -184,6 +184,28 @@ describe('getStubConfig with hass', () => {
     expect(SeasonWheelCard.getStubConfig(mock.hass)).toEqual({ entity: 'sensor.season' });
   });
 
+  test('prefers the SolsticeHub season sensor over other sensors with a season progress', () => {
+    const mock = stubMock();
+    mock.addEntity('sensor.calendar_current_season', 'autumn', { season_progress: 75.3 });
+    mock.addRegistryEntry('sensor.calendar_current_season', {
+      device_id: 'calendar',
+      platform: 'solsticehub',
+      translation_key: 'current_season',
+    });
+    mock.addRegistryEntry('sensor.solstice_a', { platform: 'solstice_season' });
+    mock.addRegistryEntry('sensor.solstice_b', {
+      device_id: 'other',
+      platform: 'solsticehub',
+      translation_key: 'spring_equinox',
+    });
+    expect(SeasonWheelCard.getStubConfig(mock.hass)).toEqual({
+      entity: 'sensor.calendar_current_season',
+    });
+    expect(SeasonWheelCard.getStubConfig(mock.hass, ['sensor.solstice_a'])).toEqual({
+      entity: 'sensor.calendar_current_season',
+    });
+  });
+
   test('without any season entity the entity stays empty', () => {
     const mock = new HomeAssistantMock();
     mock.addEntity('sensor.fake_progress', 'on', { season_progress: 10 });

@@ -1,7 +1,7 @@
 import { LitElement, html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { normalizeConfig, type NormalizedConfig } from './data/config.js';
-import { discoverSeasonSensors } from './data/discovery.js';
+import { SOLSTICEHUB_PLATFORM, discoverSeasonSensors } from './data/discovery.js';
 import { resolveWheelData, type ResolveResult } from './data/resolve.js';
 import type { HomeAssistant } from './hass-types.js';
 import { buildSentence, buildViewModel, hasCurrentPeriod } from './i18n/view-model.js';
@@ -146,15 +146,27 @@ export class SeasonWheelCard extends LitElement {
     if (!hass) {
       return { entity: '' };
     }
-    const seasonStates = [...entities, ...entitiesFallback, ...Object.keys(hass.states)].flatMap(
+    // Best first: the season sensor of a SolsticeHub calendar (its date sensors can be discovered),
+    // then any sensor with a season progress, then any entity with a season state.
+    const rank = (id: string): number | undefined => {
+      const stateObj = hass.states[id];
+      if (!stateObj || !(SEASON_ORDER as readonly string[]).includes(stateObj.state)) {
+        return undefined;
+      }
+      const entry = hass.entities?.[id];
+      if (entry?.platform === SOLSTICEHUB_PLATFORM && entry.translation_key === 'current_season') {
+        return 0;
+      }
+      return 'season_progress' in stateObj.attributes ? 1 : 2;
+    };
+    const candidates = [...entities, ...entitiesFallback, ...Object.keys(hass.states)].flatMap(
       (id) => {
-        const stateObj = hass.states[id];
-        return stateObj && (SEASON_ORDER as readonly string[]).includes(stateObj.state)
-          ? [{ id, solsticeHub: 'season_progress' in stateObj.attributes }]
-          : [];
+        const value = rank(id);
+        return value === undefined ? [] : [{ id, value }];
       }
     );
-    const pick = seasonStates.find((entry) => entry.solsticeHub) ?? seasonStates[0];
+    const best = Math.min(...candidates.map((candidate) => candidate.value));
+    const pick = candidates.find((candidate) => candidate.value === best);
     return { entity: pick?.id ?? '' };
   }
 
