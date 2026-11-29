@@ -25,7 +25,10 @@ const EN = {
   'editor.show_progress': 'Show progress as fill',
   'editor.show_percent': 'Show percentage',
   'editor.show_sentence': 'Show sentence below the wheel',
-  'editor.colors': 'Colors',
+  'editor.color_spring': 'Spring colour',
+  'editor.color_summer': 'Summer colour',
+  'editor.color_autumn': 'Autumn colour',
+  'editor.color_winter': 'Winter colour',
   'editor.yaml_only':
     'Custom sources for progress and dates (progress, seasons) and the icons (icons) can only be set in YAML.',
 } as const;
@@ -58,7 +61,10 @@ const DE: Record<TranslationKey, string> = {
   'editor.show_progress': 'Fortschritt als Füllung anzeigen',
   'editor.show_percent': 'Prozentzahl anzeigen',
   'editor.show_sentence': 'Satz unter dem Kreis anzeigen',
-  'editor.colors': 'Farben',
+  'editor.color_spring': 'Farbe Frühling',
+  'editor.color_summer': 'Farbe Sommer',
+  'editor.color_autumn': 'Farbe Herbst',
+  'editor.color_winter': 'Farbe Winter',
   'editor.yaml_only':
     'Eigene Quellen für Fortschritt und Termine (progress, seasons) und die Symbole (icons) lassen sich nur im YAML einstellen.',
 };

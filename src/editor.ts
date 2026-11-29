@@ -9,112 +9,135 @@ import {
   type SeasonWheelCardConfig,
 } from './types.js';
 
-/** The part of Home Assistant's card helpers that is needed to load the entities card editor. */
-interface CardHelpers {
-  createCardElement(config: Record<string, unknown>): HTMLElement | Promise<HTMLElement>;
-}
-
-interface LovelaceCardClass {
-  getConfigElement?: () => HTMLElement | Promise<HTMLElement>;
-}
-
 declare global {
-  interface Window {
-    loadCardHelpers?: () => Promise<CardHelpers>;
-  }
   interface HTMLElementTagNameMap {
     'season-wheel-card-editor': SeasonWheelCardEditor;
   }
 }
 
-/**
- * ha-entity-picker is only defined once Home Assistant has loaded an editor that uses it. Loading
- * the editor of the built-in entities card defines it (same approach as the YearTimelineCard).
- * Failures are ignored: the editor then shows no picker, the YAML editor still works.
- */
-export async function loadEntityPicker(): Promise<void> {
-  if (customElements.get('ha-entity-picker')) {
-    return;
-  }
-  try {
-    const helpers = await window.loadCardHelpers?.();
-    if (!helpers) {
-      return;
-    }
-    const card = await helpers.createCardElement({ type: 'entities', entities: [] });
-    await (card.constructor as LovelaceCardClass).getConfigElement?.();
-  } catch {
-    // Outside Home Assistant (or with a changed frontend) there is nothing to load.
-  }
-}
-
 type SwitchKey = 'show_progress' | 'show_percent' | 'show_sentence';
+type ColorKey = `color_${SeasonId}`;
+type Rgb = [number, number, number];
 
 const SWITCHES: readonly SwitchKey[] = ['show_progress', 'show_percent', 'show_sentence'];
 
-const ENTITY_DOMAINS = ['sensor'];
+const colorKey = (id: SeasonId): ColorKey => `color_${id}`;
 
-const HEX_COLOR = /^#[0-9a-f]{6}$/i;
-
-/** HA's switch and text field expose these properties on the event target. */
-interface CheckedTarget {
-  checked: boolean;
+/** One field of Home Assistant's ha-form schema, as far as this editor uses it. */
+export interface FormSchemaField {
+  name: string;
+  required?: boolean;
+  selector: Record<string, Record<string, unknown>>;
 }
 
-interface ValueTarget {
-  value: string;
+/** The flat object ha-form edits; the card config is derived from it and back. */
+export type EditorFormData = { entity: string } & Record<SwitchKey, boolean> &
+  Partial<Record<ColorKey, Rgb>>;
+
+export const FORM_SCHEMA: readonly FormSchemaField[] = [
+  { name: 'entity', required: true, selector: { entity: { domain: 'sensor' } } },
+  ...SWITCHES.map((name) => ({ name, selector: { boolean: {} } })),
+  ...SEASON_ORDER.map((id) => ({ name: colorKey(id), selector: { color_rgb: {} } })),
+];
+
+const LABEL_KEYS: ReadonlyMap<string, string> = new Map<string, string>([
+  ['entity', 'editor.entity'],
+  ...SWITCHES.map((name): [string, string] => [name, `editor.${name}`]),
+  ...SEASON_ORDER.map((id): [string, string] => [colorKey(id), `editor.color_${id}`]),
+]);
+
+const HELPER_KEYS: ReadonlyMap<string, string> = new Map([['entity', 'editor.entity_helper']]);
+
+const HEX_COLOR = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i;
+
+/** The colour picker shows only 6-digit hex values; any other CSS colour has no RGB form here. */
+export function hexToRgb(value: unknown): Rgb | undefined {
+  const match = typeof value === 'string' ? HEX_COLOR.exec(value) : null;
+  if (!match) {
+    return undefined;
+  }
+  const [, r, g, b] = match as unknown as [string, string, string, string];
+  return [parseInt(r, 16), parseInt(g, 16), parseInt(b, 16)];
+}
+
+function isRgb(value: unknown): value is Rgb {
+  return (
+    Array.isArray(value) &&
+    value.length === 3 &&
+    value.every((channel) => typeof channel === 'number' && Number.isFinite(channel))
+  );
+}
+
+export function rgbToHex(rgb: Rgb): string {
+  const channel = (value: number): string =>
+    Math.min(255, Math.max(0, Math.round(value)))
+      .toString(16)
+      .padStart(2, '0');
+  return `#${rgb.map(channel).join('')}`;
+}
+
+export function configToFormData(config: SeasonWheelCardConfig): EditorFormData {
+  const data: EditorFormData = {
+    entity: config.entity,
+    show_progress: config.show_progress !== false,
+    show_percent: config.show_percent !== false,
+    show_sentence: config.show_sentence !== false,
+  };
+  for (const id of SEASON_ORDER) {
+    const rgb = hexToRgb(config.colors?.[id] ?? DEFAULT_COLORS[id]);
+    if (rgb) {
+      data[colorKey(id)] = rgb;
+    }
+  }
+  return data;
+}
+
+/**
+ * Builds the next config from the previous one and the form data. Works on a copy, so keys the
+ * form does not know (YAML-only options) stay as written. Defaults are left out of the YAML.
+ */
+export function formDataToConfig(
+  previous: SeasonWheelCardConfig,
+  data: Readonly<Record<string, unknown>>
+): SeasonWheelCardConfig {
+  const config: SeasonWheelCardConfig = {
+    ...previous,
+    entity: typeof data.entity === 'string' ? data.entity : '',
+  };
+  for (const key of SWITCHES) {
+    if (data[key] === false) {
+      config[key] = false;
+    } else {
+      delete config[key];
+    }
+  }
+  const colors: Partial<Record<SeasonId, string>> = { ...previous.colors };
+  for (const id of SEASON_ORDER) {
+    const value = data[colorKey(id)];
+    // No RGB value: the config holds a non-hex CSS colour (or none) that the picker cannot show.
+    if (!isRgb(value)) {
+      continue;
+    }
+    const hex = rgbToHex(value);
+    if (hex === DEFAULT_COLORS[id]) {
+      delete colors[id];
+    } else {
+      colors[id] = hex;
+    }
+  }
+  if (Object.keys(colors).length > 0) {
+    config.colors = colors;
+  } else {
+    delete config.colors;
+  }
+  return config;
 }
 
 @customElement('season-wheel-card-editor')
 export class SeasonWheelCardEditor extends LitElement {
   static styles = css`
-    .editor {
-      display: flex;
-      flex-direction: column;
-      gap: 16px;
-    }
-
-    ha-entity-picker,
-    ha-textfield {
-      display: block;
-      width: 100%;
-    }
-
-    .colors {
-      display: flex;
-      flex-direction: column;
-      gap: 16px;
-    }
-
-    .colors-title {
-      margin: 0;
-      font-size: 1em;
-      font-weight: 500;
-    }
-
-    .color-row {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-    }
-
-    .color-row ha-textfield {
-      flex: 1 1 auto;
-      min-width: 0;
-    }
-
-    .color-row input[type='color'] {
-      flex: none;
-      width: 48px;
-      height: 40px;
-      padding: 0;
-      border: none;
-      background: none;
-      cursor: pointer;
-    }
-
     .note {
-      margin: 0;
+      margin: 16px 0 0;
       color: var(--secondary-text-color);
       font-size: 0.9em;
     }
@@ -128,108 +151,44 @@ export class SeasonWheelCardEditor extends LitElement {
     this._config = config;
   }
 
-  connectedCallback(): void {
-    super.connectedCallback();
-    void loadEntityPicker();
+  private get _locale(): Locale {
+    return this.hass ? pickLocale(this.hass) : 'en';
   }
+
+  private readonly _computeLabel = (field: { name: string }): string => {
+    const key = LABEL_KEYS.get(field.name);
+    return key ? t(this._locale, key) : field.name;
+  };
+
+  private readonly _computeHelper = (field: { name: string }): string | undefined => {
+    const key = HELPER_KEYS.get(field.name);
+    return key ? t(this._locale, key) : undefined;
+  };
 
   protected render(): TemplateResult | typeof nothing {
     const config = this._config;
     if (!config) {
       return nothing;
     }
-    const locale: Locale = this.hass ? pickLocale(this.hass) : 'en';
-    return html`<div class="editor">
-      <ha-entity-picker
+    return html`<ha-form
         .hass=${this.hass}
-        .value=${config.entity}
-        .includeDomains=${ENTITY_DOMAINS}
-        .label=${t(locale, 'editor.entity')}
-        .helper=${t(locale, 'editor.entity_helper')}
-        allow-custom-entity
-        @value-changed=${(ev: CustomEvent<{ value?: string }>): void => this._entityChanged(ev)}
-      ></ha-entity-picker>
-      ${SWITCHES.map(
-        (key) =>
-          html`<ha-formfield class=${key} .label=${t(locale, `editor.${key}`)}>
-            <ha-switch
-              .checked=${config[key] !== false}
-              @change=${(ev: Event): void => this._switchChanged(key, ev)}
-            ></ha-switch>
-          </ha-formfield>`
-      )}
-      <div class="colors">
-        <p class="colors-title">${t(locale, 'editor.colors')}</p>
-        ${SEASON_ORDER.map((id) => this._colorRow(id, locale))}
-      </div>
-      <p class="note">${t(locale, 'editor.yaml_only')}</p>
-    </div>`;
+        .data=${configToFormData(config)}
+        .schema=${FORM_SCHEMA}
+        .computeLabel=${this._computeLabel}
+        .computeHelper=${this._computeHelper}
+        @value-changed=${(ev: CustomEvent<{ value: Record<string, unknown> }>): void =>
+          this._valueChanged(config, ev)}
+      ></ha-form>
+      <p class="note">${t(this._locale, 'editor.yaml_only')}</p>`;
   }
 
-  private _colorRow(id: SeasonId, locale: Locale): TemplateResult {
-    const value = this._config?.colors?.[id] ?? '';
-    const name = t(locale, `season.${id}`);
-    return html`<div class=${`color-row ${id}`}>
-      <input
-        type="color"
-        aria-label=${name}
-        .value=${HEX_COLOR.test(value) ? value : DEFAULT_COLORS[id]}
-        @input=${(ev: Event): void => this._colorChanged(id, ev)}
-      />
-      <ha-textfield
-        .label=${name}
-        .value=${value}
-        .placeholder=${DEFAULT_COLORS[id]}
-        @input=${(ev: Event): void => this._colorChanged(id, ev)}
-        @change=${(ev: Event): void => this._colorChanged(id, ev)}
-      ></ha-textfield>
-    </div>`;
-  }
-
-  private _entityChanged(ev: CustomEvent<{ value?: string }>): void {
-    const entity = ev.detail.value ?? '';
-    this._update((config) => {
-      config.entity = entity;
-    });
-  }
-
-  private _switchChanged(key: SwitchKey, ev: Event): void {
-    const checked = (ev.target as unknown as CheckedTarget).checked;
-    this._update((config) => {
-      // The default is on, so only a switched-off option is written into the YAML.
-      if (checked) {
-        delete config[key];
-      } else {
-        config[key] = false;
-      }
-    });
-  }
-
-  private _colorChanged(id: SeasonId, ev: Event): void {
-    const value = (ev.target as unknown as ValueTarget).value.trim();
-    // The text field reports a typed value by input and again by change; only a new value counts.
-    if (value === (this._config?.colors?.[id] ?? '')) {
-      return;
-    }
-    this._update((config) => {
-      const colors = { ...config.colors };
-      if (value === '') {
-        delete colors[id];
-      } else {
-        colors[id] = value;
-      }
-      if (Object.keys(colors).length > 0) {
-        config.colors = colors;
-      } else {
-        delete config.colors;
-      }
-    });
-  }
-
-  /** Works on a copy, so keys the editor does not know (YAML-only options) are kept as written. */
-  private _update(change: (config: SeasonWheelCardConfig) => void): void {
-    const config = { ...this._config } as SeasonWheelCardConfig;
-    change(config);
+  private _valueChanged(
+    previous: SeasonWheelCardConfig,
+    ev: CustomEvent<{ value: Record<string, unknown> }>
+  ): void {
+    // ha-form's own value-changed must not reach the dialog; it only listens for config-changed.
+    ev.stopPropagation();
+    const config = formDataToConfig(previous, ev.detail.value);
     this._config = config;
     this.dispatchEvent(
       new CustomEvent('config-changed', { detail: { config }, bubbles: true, composed: true })

@@ -87,7 +87,10 @@ const EXPECTED: ReadonlyArray<[TranslationKey, string, string, boolean]> = [
   ['editor.show_progress', 'Fortschritt als Füllung anzeigen', 'Show progress as fill', false],
   ['editor.show_percent', 'Prozentzahl anzeigen', 'Show percentage', false],
   ['editor.show_sentence', 'Satz unter dem Kreis anzeigen', 'Show sentence below the wheel', false],
-  ['editor.colors', 'Farben', 'Colors', false],
+  ['editor.color_spring', 'Farbe Frühling', 'Spring colour', false],
+  ['editor.color_summer', 'Farbe Sommer', 'Summer colour', false],
+  ['editor.color_autumn', 'Farbe Herbst', 'Autumn colour', false],
+  ['editor.color_winter', 'Farbe Winter', 'Winter colour', false],
   [
     'editor.yaml_only',
     'Eigene Quellen für Fortschritt und Termine (progress, seasons) und die Symbole (icons) lassen sich nur im YAML einstellen.',
