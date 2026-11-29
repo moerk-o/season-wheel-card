@@ -50,6 +50,43 @@ function mergeSeasonMap(
   return result;
 }
 
+/** A source is kept only when it can be read: a non-empty entity id, optionally an attribute name. */
+function entitySource(value: unknown): EntitySource | undefined {
+  if (!isRecord(value) || typeof value.entity !== 'string' || value.entity === '') {
+    return undefined;
+  }
+  if (value.attribute === undefined) {
+    return { entity: value.entity };
+  }
+  return typeof value.attribute === 'string'
+    ? { entity: value.entity, attribute: value.attribute }
+    : undefined;
+}
+
+function seasonSources(value: unknown): Partial<Record<SeasonId, SeasonSources>> {
+  const result: Partial<Record<SeasonId, SeasonSources>> = {};
+  if (!isRecord(value)) {
+    return result;
+  }
+  for (const id of SEASON_ORDER) {
+    const season = value[id];
+    if (!isRecord(season)) {
+      continue;
+    }
+    const sources: SeasonSources = {};
+    const nextStart = entitySource(season.next_start);
+    const lastStart = entitySource(season.last_start);
+    if (nextStart) {
+      sources.next_start = nextStart;
+    }
+    if (lastStart) {
+      sources.last_start = lastStart;
+    }
+    result[id] = sources;
+  }
+  return result;
+}
+
 export function normalizeConfig(raw: unknown): NormalizedConfig {
   if (!isRecord(raw)) {
     throw new Error('Season Wheel Card: the configuration must be an object');
@@ -68,8 +105,8 @@ export function normalizeConfig(raw: unknown): NormalizedConfig {
     show_sentence: flag(config.show_sentence, true),
     colors: mergeSeasonMap(DEFAULT_COLORS, config.colors),
     icons: mergeSeasonMap(DEFAULT_ICONS, config.icons),
-    progress: config.progress,
-    seasons: config.seasons ?? {},
+    progress: entitySource(config.progress),
+    seasons: seasonSources(config.seasons),
     card_mod: config.card_mod,
   };
 }
