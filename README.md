@@ -106,6 +106,8 @@ The periods on the wheel are built from them:
 
 Since the current season moves on through the year, give both sources for all four seasons. A period is shown only when both of its dates are known.
 
+**The end of a season is the start of the next one.** A period ends at the moment the next season begins, so the same date appears twice: summer runs from 21.06. to 23.09. and autumn from 23.09. to 21.12. This is intended. Astronomical seasons change at a time of day, not at midnight (the winter solstice 2026 is on 21.12. at 21:49 CET), so 21.12. belongs to autumn until that moment and to winter after it. The card shows the date of the change, not the last full day.
+
 Each source reads the state of the entity, or the attribute given in `attribute`. Accepted values:
 
 - ISO 8601 timestamps, with or without offset, for example `2026-12-21T20:49:59+00:00`

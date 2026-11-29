@@ -1,6 +1,6 @@
 # Season Wheel Card — Technical Reference
 
-**Version:** 1.0.0
+**Version:** 1.1.0
 **Stand:** November 2026
 **Target Platform:** Home Assistant Lovelace custom card
 **Development Language:** English (code, comments, documentation)
@@ -186,6 +186,20 @@ A period is used only when both dates are known (`periodOf()` in `view-model.ts`
 - Swap the sensors in the card when `hemisphere` is `southern` — rejected: it would apply the hemisphere a second time and show the wrong dates.
 
 **Consequences:** The card stays free of astronomy and of SolsticeHub internals beyond the four translation keys. If SolsticeHub ever changed the meaning of its keys, the card would follow the keys without noticing.
+
+#### Period end is the start of the next season
+
+**Decision:** The end of every displayed period is the start instant of the following season, formatted as its date. Adjacent periods therefore share a date (summer 21.06. to 23.09., autumn 23.09. to 21.12.).
+
+**Context:** Appendix B and the agreed mockup define the periods this way. Astronomical seasons change at a time of day (for example 21.12.2026 at 20:49:59 UTC); the day of the change belongs to both seasons. The question came up in the real test whether the double date is an error.
+
+**Why this approach:** The displayed date is the exact boundary SolsticeHub delivers, without the card deriving anything. It is correct on the day of the change itself: on 21.12. before the solstice the card still says "autumn until 21.12.".
+
+**Alternatives considered:**
+
+- End as the last full day (start of the next season minus one day: autumn 23.09. to 20.12.) — rejected: no double dates, but on the day of the change the card would show a period that has already "ended" while the season is still running, and the card would have to compute a date instead of showing the source value.
+
+**Consequences:** Users may read the shared date as an overlap; the README explains it in the section on date sources.
 
 ### 3.2 Sibling Discovery and Override Precedence
 
@@ -787,8 +801,9 @@ If a change renames or removes a CSS variable or class name, the release notes m
 
 ## 11. Version History
 
-| Version | Date          | Changes         |
-| ------- | ------------- | --------------- |
-| 1.0.0   | November 2026 | Initial version |
+| Version | Date          | Changes                                                    |
+| ------- | ------------- | ---------------------------------------------------------- |
+| 1.1.0   | November 2026 | Decision on period ends (shared date with the next season) |
+| 1.0.0   | November 2026 | Initial version                                            |
 
 For release notes of the card itself, see [`RELEASENOTES.md`](RELEASENOTES.md).
