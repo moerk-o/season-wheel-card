@@ -72,6 +72,7 @@ describe('cardStyles: CSS custom properties', () => {
     ['--season-wheel-text-color', '#fff'],
     ['--season-wheel-text-outline', 'rgba(20, 21, 26, 0.55)'],
     ['--season-wheel-text-outline-width', '3'],
+    ['--season-wheel-text-outline-width-neighbor', '2'],
     ['--season-wheel-font-name', '26px'],
     ['--season-wheel-font-percent', '20px'],
     ['--season-wheel-font-date', '14px'],
@@ -91,8 +92,8 @@ describe('cardStyles: CSS custom properties', () => {
   test('the defaults are declared on ha-card with zero specificity so card-mod can override them', () => {
     const block = /:where\(ha-card\)\s*{([^}]*)}/.exec(text)?.[1] ?? '';
     const names = Array.from(block.matchAll(/(--season-wheel-[\w-]+):/g), (match) => match[1]);
-    expect(names).toHaveLength(24);
-    expect(new Set(names).size).toBe(24);
+    expect(names).toHaveLength(25);
+    expect(new Set(names).size).toBe(25);
   });
 
   test('every --season-wheel-* variable that is used is also declared', () => {
@@ -116,6 +117,14 @@ describe('cardStyles: wheel rules', () => {
     expect(text).toMatch(
       /\.slice\.previous,\s*\.slice\.next,\s*\.slice\.hidden\s*{\s*opacity: var\(--season-wheel-opacity-neighbor\);/
     );
+  });
+
+  test('neighbour text has a thinner outline painted behind the glyphs', () => {
+    const block = /\.text\.neighbor text\s*{([^}]*)}/.exec(text)?.[1] ?? '';
+    expect(block).toContain('stroke: var(--season-wheel-text-outline);');
+    expect(block).toContain('stroke-width: var(--season-wheel-text-outline-width-neighbor);');
+    expect(block).toContain('stroke-linejoin: round;');
+    expect(block).toContain('paint-order: stroke;');
   });
 
   test('current text has the outline painted behind the glyphs', () => {
@@ -142,6 +151,9 @@ describe('cardStyles: wheel rules', () => {
       /\.icon ha-icon\s*{[^}]*--mdc-icon-size: var\(--season-wheel-icon-size\);/
     );
     expect(text).toMatch(/\.icon ha-icon\s*{[^}]*color: var\(--season-wheel-text-color\);/);
+    expect(text).toMatch(
+      /\.icon ha-icon\s*{[^}]*filter: drop-shadow\(0 0 1\.5px var\(--season-wheel-text-outline\)\);/
+    );
     expect(text).toMatch(
       /\.text\.neighbor \.icon ha-icon\s*{\s*--mdc-icon-size: var\(--season-wheel-icon-size-neighbor\);/
     );

@@ -126,8 +126,25 @@ export class SeasonWheelCard extends LitElement {
     return document.createElement('season-wheel-card-editor');
   }
 
-  static getStubConfig(): Pick<SeasonWheelCardConfig, 'entity'> {
-    return { entity: '' };
+  /** Suggests a season sensor for the card picker preview, a SolsticeHub one first. */
+  static getStubConfig(
+    hass?: HomeAssistant,
+    entities: readonly string[] = [],
+    entitiesFallback: readonly string[] = []
+  ): Pick<SeasonWheelCardConfig, 'entity'> {
+    if (!hass) {
+      return { entity: '' };
+    }
+    const seasonStates = [...entities, ...entitiesFallback, ...Object.keys(hass.states)].flatMap(
+      (id) => {
+        const stateObj = hass.states[id];
+        return stateObj && (SEASON_ORDER as readonly string[]).includes(stateObj.state)
+          ? [{ id, solsticeHub: 'season_progress' in stateObj.attributes }]
+          : [];
+      }
+    );
+    const pick = seasonStates.find((entry) => entry.solsticeHub) ?? seasonStates[0];
+    return { entity: pick?.id ?? '' };
   }
 
   setConfig(config: unknown): void {
@@ -231,6 +248,13 @@ export class SeasonWheelCard extends LitElement {
       return html`<ha-card></ha-card>`;
     }
     const result = resolveWheelData(config, hass);
+    if (!result.ok && config.entity === '') {
+      return html`<ha-card>
+        <ha-alert alert-type="info" class="hint"
+          >${t(pickLocale(hass), 'hint.select_entity')}</ha-alert
+        >
+      </ha-card>`;
+    }
     if (!result.ok) {
       return html`<ha-card>
         <ha-alert alert-type="warning" class="warning">${this._warning(result, hass)}</ha-alert>

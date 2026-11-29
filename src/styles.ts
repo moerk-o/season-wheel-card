@@ -40,6 +40,7 @@ export const cardStyles = css`
     --season-wheel-text-color: #fff;
     --season-wheel-text-outline: rgba(20, 21, 26, 0.55);
     --season-wheel-text-outline-width: 3;
+    --season-wheel-text-outline-width-neighbor: 2;
     --season-wheel-font-name: 26px;
     --season-wheel-font-percent: 20px;
     --season-wheel-font-date: 14px;
@@ -99,6 +100,14 @@ export const cardStyles = css`
     paint-order: stroke;
   }
 
+  /* Neighbour text sits on the pale 60 % slices, which a light theme makes paler still. */
+  .text.neighbor text {
+    stroke: var(--season-wheel-text-outline);
+    stroke-width: var(--season-wheel-text-outline-width-neighbor);
+    stroke-linejoin: round;
+    paint-order: stroke;
+  }
+
   .text.current .name {
     font-size: var(--season-wheel-font-name);
     font-weight: 700;
@@ -139,6 +148,8 @@ export const cardStyles = css`
     width: 100%;
     height: 100%;
     color: var(--season-wheel-text-color);
+    /* SVG stroke does not reach into ha-icon, so a shadow gives the symbol its edge instead. */
+    filter: drop-shadow(0 0 1.5px var(--season-wheel-text-outline));
     --mdc-icon-size: var(--season-wheel-icon-size);
   }
 

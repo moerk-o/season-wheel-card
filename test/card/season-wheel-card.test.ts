@@ -98,10 +98,66 @@ describe('card API', () => {
     expect(SeasonWheelCard.getConfigElement()).toBeInstanceOf(SeasonWheelCardEditor);
   });
 
-  test('getStubConfig returns an empty entity that setConfig accepts', () => {
+  test('getStubConfig without hass returns an empty entity that setConfig accepts', () => {
     const stub = SeasonWheelCard.getStubConfig();
     expect(stub).toEqual({ entity: '' });
     expect(() => document.createElement('season-wheel-card').setConfig(stub)).not.toThrow();
+  });
+});
+
+describe('getStubConfig with hass', () => {
+  function stubMock(): HomeAssistantMock {
+    const mock = new HomeAssistantMock();
+    mock.addEntity('sensor.light', 'on');
+    mock.addEntity('sensor.season', 'winter');
+    mock.addEntity('sensor.solstice_a', 'autumn', { season_progress: 75.3 });
+    mock.addEntity('sensor.solstice_b', 'spring', { season_progress: 1 });
+    mock.addEntity('sensor.fake_progress', 'on', { season_progress: 10 });
+    return mock;
+  }
+
+  test('prefers the first SolsticeHub season sensor of all states', () => {
+    expect(SeasonWheelCard.getStubConfig(stubMock().hass)).toEqual({
+      entity: 'sensor.solstice_a',
+    });
+  });
+
+  test('looks at entities first, then entitiesFallback, then all states', () => {
+    const { hass } = stubMock();
+    expect(
+      SeasonWheelCard.getStubConfig(
+        hass,
+        ['sensor.light', 'sensor.solstice_b'],
+        ['sensor.solstice_a']
+      )
+    ).toEqual({ entity: 'sensor.solstice_b' });
+    expect(SeasonWheelCard.getStubConfig(hass, ['sensor.missing'], ['sensor.solstice_b'])).toEqual({
+      entity: 'sensor.solstice_b',
+    });
+  });
+
+  test('without season_progress the first entity with a season state is taken', () => {
+    const mock = new HomeAssistantMock();
+    mock.addEntity('sensor.light', 'on');
+    mock.addEntity('sensor.season', 'summer');
+    mock.addEntity('sensor.season_2', 'winter');
+    expect(SeasonWheelCard.getStubConfig(mock.hass, ['sensor.season_2'])).toEqual({
+      entity: 'sensor.season_2',
+    });
+    expect(SeasonWheelCard.getStubConfig(mock.hass)).toEqual({ entity: 'sensor.season' });
+  });
+
+  test('without any season entity the entity stays empty', () => {
+    const mock = new HomeAssistantMock();
+    mock.addEntity('sensor.fake_progress', 'on', { season_progress: 10 });
+    expect(SeasonWheelCard.getStubConfig(mock.hass, ['sensor.unknown'])).toEqual({ entity: '' });
+  });
+
+  test('is pure: hass is not changed', () => {
+    const { hass } = stubMock();
+    const before = JSON.stringify(hass.states);
+    SeasonWheelCard.getStubConfig(hass, ['sensor.season']);
+    expect(JSON.stringify(hass.states)).toBe(before);
   });
 });
 
@@ -293,13 +349,19 @@ describe('warnings', () => {
     expect(query(card, 'ha-alert')?.textContent).toBe(`${ENTITY} ist zurzeit nicht verfügbar`);
   });
 
-  test('the empty stub entity shows the not-found warning', async () => {
+  test.each([
+    ['de', 'Bitte eine Entität mit der aktuellen Jahreszeit auswählen.'],
+    ['en', 'Select an entity that holds the current season.'],
+  ])('the empty stub entity shows a hint in %s instead of a warning', async (language, text) => {
     const mock = new HomeAssistantMock();
-    mock.hass.localize = undefined;
-    setLanguage(mock, 'de');
+    setLanguage(mock, language);
     const card = await renderCard(mock, { entity: '' });
 
-    expect(query(card, 'ha-alert')?.textContent).toBe('Entität nicht verfügbar: ');
+    const hint = query(card, 'ha-card > ha-alert.hint');
+    expect(hint?.getAttribute('alert-type')).toBe('info');
+    expect(hint?.textContent).toBe(text);
+    expect(query(card, '.warning')).toBeNull();
+    expect(mock.hass.localize).not.toHaveBeenCalled();
   });
 
   test.each([

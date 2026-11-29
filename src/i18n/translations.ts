@@ -18,6 +18,7 @@ const EN = {
   'warning.entity_not_found': 'Entity not available: {entity}',
   'warning.entity_unavailable': '{entity} is currently unavailable',
   'warning.invalid_state': '{entity} has no season state (spring, summer, autumn, winter)',
+  'hint.select_entity': 'Select an entity that holds the current season.',
   'editor.entity': 'Season entity',
   'editor.entity_helper':
     'Sensor whose state is spring, summer, autumn or winter (SolsticeHub: Current season)',
@@ -50,6 +51,7 @@ const DE: Record<TranslationKey, string> = {
   'warning.entity_unavailable': '{entity} ist zurzeit nicht verfügbar',
   'warning.invalid_state':
     '{entity} hat keinen Jahreszeiten-Zustand (spring, summer, autumn, winter)',
+  'hint.select_entity': 'Bitte eine Entität mit der aktuellen Jahreszeit auswählen.',
   'editor.entity': 'Jahreszeit-Entität',
   'editor.entity_helper':
     'Sensor mit dem Zustand spring, summer, autumn oder winter (SolsticeHub: Aktuelle Jahreszeit)',

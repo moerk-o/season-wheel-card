@@ -71,6 +71,12 @@ const EXPECTED: ReadonlyArray<[TranslationKey, string, string, boolean]> = [
     '{entity} has no season state (spring, summer, autumn, winter)',
     false,
   ],
+  [
+    'hint.select_entity',
+    'Bitte eine Entität mit der aktuellen Jahreszeit auswählen.',
+    'Select an entity that holds the current season.',
+    false,
+  ],
   ['editor.entity', 'Jahreszeit-Entität', 'Season entity', false],
   [
     'editor.entity_helper',
