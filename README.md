@@ -1,6 +1,20 @@
 # Season Wheel Card
 
-A Lovelace card for Home Assistant that shows the current season as a wheel with the previous and next season beside it, using data from the [SolsticeHub](https://github.com/moerk-o/SolsticeHub) integration or any entity.
+> A Lovelace card for Home Assistant that shows the current season as a wheel with the previous and next season beside it, using data from the [SolsticeHub](https://github.com/moerk-o/SolsticeHub) integration or any other entity.
+
+[![hacs_badge](https://img.shields.io/badge/HACS-Custom-orange.svg)](https://hacs.xyz/)
+
+![Season Wheel Card showing autumn at 75 %](screenshot.png)
+
+## What the card shows
+
+- A full disc divided into five equal wedges of 72°. The current season takes two of them (144°) and sits at the top, the previous season on the left, the next season on the right, and the fourth season at the bottom.
+- The disc fades out towards the bottom, so the previous and next season stay readable and the fourth season shows at most as a tip.
+- The progress of the current season runs clockwise along the top field: the part already reached is brighter, the rest is darker.
+- The top field shows icon, name, percentage, start date with year, "until" and end date with year. The previous and next season show icon, name and their period without year (`21.06. to 23.09.`).
+- Below the wheel a sentence: "It is autumn, from 23.09.2026 to 21.12.2026." and, smaller, "Next comes winter."
+
+When the season changes, the new season moves to the top and the others move one position on. The card only displays data: tapping it does nothing, and it does not calculate seasons itself.
 
 ## Installation
 
@@ -18,13 +32,13 @@ A Lovelace card for Home Assistant that shows the current season as a wheel with
 
 ### Manual
 
-1. Download `season-wheel-card.js` from the [latest release](../../releases/latest)
-2. Copy the file to your `config/www/` folder
+1. Download `season-wheel-card.js` from the [latest release](https://github.com/moerk-o/season-wheel-card/releases/latest)
+2. Copy the file to `config/www/season-wheel-card/season-wheel-card.js`
 3. Add the resource in Home Assistant:
    - Settings → Dashboards → ⋮ → **Resources**
    - **Add Resource**
-   - URL: `/local/season-wheel-card.js`
-   - Resource type: **JavaScript Module**
+   - URL: `/local/season-wheel-card/season-wheel-card.js`
+   - Resource type: **JavaScript module**
 4. Reload the browser
 
 ## Configuration
@@ -36,7 +50,199 @@ type: custom:season-wheel-card
 entity: sensor.four_seasons_astronomical_current_season
 ```
 
-Options are documented once implemented.
+The card reads the season and the attribute `season_progress` from this entity and finds the four date sensors (spring equinox, summer solstice, autumn equinox, winter solstice) on the same SolsticeHub device by itself. This works for the astronomical and the meteorological calendar and on both hemispheres, because SolsticeHub already provides the local season dates.
+
+When the card is added from the card picker, it preselects an entity whose state is a season, a SolsticeHub entity first.
+
+### Options
+
+| Option          | Type    | Default                                                                                          | Description                                                                                                                                                          |
+| --------------- | ------- | ------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `entity`        | string  | required                                                                                         | Entity with the current season. Its state must be `spring`, `summer`, `autumn` or `winter`.                                                                          |
+| `show_progress` | boolean | `true`                                                                                           | Shows the progress as fill: the reached part of the top field is brighter. With `false` the top field is one solid colour (opacity 0.72).                            |
+| `show_percent`  | boolean | `true`                                                                                           | Shows the percentage as text in the top field (`75 %`).                                                                                                              |
+| `show_sentence` | boolean | `true`                                                                                           | Shows the sentence below the wheel.                                                                                                                                  |
+| `colors`        | map     | spring `#4cd137`, summer `#fbc531`, autumn `#ff9f43`, winter `#54a0ff`                           | Colour per season, keys `spring`, `summer`, `autumn`, `winter`. Any CSS colour value. Seasons left out keep their default.                                           |
+| `icons`         | map     | spring `mdi:flower`, summer `mdi:white-balance-sunny`, autumn `mdi:leaf`, winter `mdi:snowflake` | Icon per season, keys `spring`, `summer`, `autumn`, `winter`. Seasons left out keep their default.                                                                   |
+| `progress`      | object  | attribute `season_progress` of `entity`                                                          | Source of the progress in percent: `entity`, optional `attribute`. Without `attribute` the state is read. See [Using other data sources](#using-other-data-sources). |
+| `seasons`       | map     | found on the SolsticeHub device                                                                  | Date sources per season: `next_start` and `last_start`, each with `entity` and optional `attribute`. See [Using other data sources](#using-other-data-sources).      |
+
+The three switches are independent of each other; every combination is allowed, for example the fill without the percentage or the percentage without the fill.
+
+### Using other data sources
+
+Every source can be set on its own. Whatever is not set keeps coming from SolsticeHub, as long as `entity` is a SolsticeHub sensor. Example with a different season entity, custom date sensors, no percentage and a different winter colour:
+
+```yaml
+type: custom:season-wheel-card
+entity: sensor.season
+show_percent: false
+colors:
+  winter: '#74b9ff'
+progress:
+  entity: sensor.season_progress
+seasons:
+  spring:
+    next_start: { entity: sensor.spring_start }
+    last_start: { entity: sensor.spring_start, attribute: last_start }
+  summer:
+    next_start: { entity: sensor.summer_start }
+    last_start: { entity: sensor.summer_start, attribute: last_start }
+  # autumn and winter in the same way
+```
+
+**Date sources.** For each season the card needs two dates:
+
+- `next_start`: the next start of this season, in the future.
+- `last_start`: the most recent start of this season, in the past.
+
+The periods on the wheel are built from them:
+
+| Shown season | Start                           | End                                   |
+| ------------ | ------------------------------- | ------------------------------------- |
+| current      | `last_start` of the current     | `next_start` of the next season       |
+| previous     | `last_start` of the previous    | `last_start` of the current season    |
+| next         | `next_start` of the next season | `next_start` of the season after next |
+
+Since the current season moves on through the year, give both sources for all four seasons. A period is shown only when both of its dates are known.
+
+Each source reads the state of the entity, or the attribute given in `attribute`. Accepted values:
+
+- ISO 8601 timestamps, with or without offset, for example `2026-12-21T20:49:59+00:00`
+- plain dates `YYYY-MM-DD`, for example `2026-12-21`, taken as local midnight
+- numbers as milliseconds since 1970-01-01 (only as an attribute value, since a state is always text)
+
+`unavailable`, `unknown`, an empty value and dates that do not exist (such as `2026-02-30`) count as missing.
+
+**Progress source.** The value must be a number from 0 to 100, as a number or as text. Values outside this range are limited to 0 and 100.
+
+**Missing data.** The card shows as much as it can:
+
+| Situation                                                  | Result                                                                |
+| ---------------------------------------------------------- | --------------------------------------------------------------------- |
+| No dates                                                   | The wheel without date lines and without the sentence.                |
+| No progress, but start and end of the current season known | The progress is calculated from the two dates and updated every hour. |
+| Neither progress nor dates                                 | The top field is one solid colour, without percentage.                |
+| Entity missing or unavailable                              | The usual Home Assistant warning instead of the wheel.                |
+| Entity state is not a season                               | A warning that the entity has no season state.                        |
+| No entity selected                                         | A hint to select an entity.                                           |
+
+## Visual editor
+
+The visual editor offers the season entity, the three switches for progress fill, percentage and sentence, and the four season colours. The options `progress`, `seasons` and `icons` can only be set in YAML.
+
+## Languages
+
+The fixed texts of the card ("until", the sentence, warnings, editor labels) are available in German and English. German is used when the Home Assistant language of the user is German, English otherwise. Season names come from Home Assistant's own translation of the entity state when there is one (as with SolsticeHub), otherwise from the card's German or English texts.
+
+Dates follow the language and the date format set in the Home Assistant user profile, always with two-digit day and month (`23.09.2026` in German, `09/23/2026` in English with US order, `23/09/2026` in English with a 24-hour clock or DMY). The percentage follows the number format of the language (`75 %` in German, `75%` in English).
+
+## Styling with card-mod
+
+The card supports [card-mod](https://github.com/thomasloven/lovelace-card-mod) with `card_mod: style:` directly on the card, without `mod-card` and without `$` paths. Its outermost element is an `ha-card`, all parts sit in one flat shadow root, the content is complete after the first render, and the card sets no height of its own and no inline styles. When `ha-card` gets a fixed height, the wheel shrinks to fit and the sentence stays inside the card.
+
+The CSS variables and class names below are part of the card's interface. They only change with a note in the release notes.
+
+### CSS variables
+
+Set the variables on `ha-card`. Sizes inside the wheel are in units of the 460 × 350 drawing and scale with the card width; the sentence sizes are regular CSS sizes.
+
+| Variable                                     | Default                                                            | Applies to                                                                  |
+| -------------------------------------------- | ------------------------------------------------------------------ | --------------------------------------------------------------------------- |
+| `--season-wheel-color-spring`                | `#4cd137`                                                          | Colour of spring                                                            |
+| `--season-wheel-color-summer`                | `#fbc531`                                                          | Colour of summer                                                            |
+| `--season-wheel-color-autumn`                | `#ff9f43`                                                          | Colour of autumn                                                            |
+| `--season-wheel-color-winter`                | `#54a0ff`                                                          | Colour of winter                                                            |
+| `--season-wheel-opacity-done`                | `0.72`                                                             | Reached part of the current season; the whole top field when it has no fill |
+| `--season-wheel-opacity-open`                | `0.22`                                                             | Remaining part of the current season                                        |
+| `--season-wheel-opacity-neighbor`            | `0.6`                                                              | Previous, next and fourth season                                            |
+| `--season-wheel-divider-color`               | `var(--ha-card-background, var(--card-background-color, #1d1f25))` | Lines between the wedges                                                    |
+| `--season-wheel-divider-width`               | `2`                                                                | Width of the lines between the wedges                                       |
+| `--season-wheel-text-color`                  | `#fff`                                                             | Text and icons in the wheel                                                 |
+| `--season-wheel-text-outline`                | `rgba(20, 21, 26, 0.55)`                                           | Outline of the text and shadow of the icons in the wheel                    |
+| `--season-wheel-text-outline-width`          | `3`                                                                | Outline width of the current season's text                                  |
+| `--season-wheel-text-outline-width-neighbor` | `2`                                                                | Outline width of the previous and next season's text                        |
+| `--season-wheel-font-name`                   | `26px`                                                             | Name of the current season                                                  |
+| `--season-wheel-font-percent`                | `20px`                                                             | Percentage                                                                  |
+| `--season-wheel-font-date`                   | `14px`                                                             | Start and end date of the current season                                    |
+| `--season-wheel-font-until`                  | `12px`                                                             | The word "until"                                                            |
+| `--season-wheel-font-neighbor-name`          | `14px`                                                             | Name of the previous and next season                                        |
+| `--season-wheel-font-neighbor-range`         | `11.5px`                                                           | Period of the previous and next season                                      |
+| `--season-wheel-icon-size`                   | `32px`                                                             | Icon of the current season                                                  |
+| `--season-wheel-icon-size-neighbor`          | `22px`                                                             | Icons of the previous and next season                                       |
+| `--season-wheel-sentence-color`              | `var(--primary-text-color, #e8e8ee)`                               | First line of the sentence                                                  |
+| `--season-wheel-sentence-next-color`         | `var(--secondary-text-color, #9a9aa8)`                             | Second line of the sentence ("Next comes …")                                |
+| `--season-wheel-font-sentence`               | `15px`                                                             | First line of the sentence                                                  |
+| `--season-wheel-font-sentence-next`          | `13px`                                                             | Second line of the sentence                                                 |
+
+The option `colors` sets the same colour variables. When both are set, the value from card-mod wins.
+
+### Class names
+
+| Class                                       | Element                                                                                                                           |
+| ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `.wheel`                                    | The SVG with the wheel                                                                                                            |
+| `.disc`                                     | Group of all wedges and dividers; the fade towards the bottom applies to it                                                       |
+| `.slice`                                    | Every wedge                                                                                                                       |
+| `.current`, `.previous`, `.next`, `.hidden` | Position of a wedge (`.hidden` is the fourth season at the bottom); `.current`, `.previous` and `.next` also mark the text groups |
+| `.spring`, `.summer`, `.autumn`, `.winter`  | Season of a wedge                                                                                                                 |
+| `.progress`                                 | Reached part of the current season (a `.slice` with the season class, without `.current`)                                         |
+| `.solid`                                    | Added to the current season's wedge when it has no fill (`show_progress: false` or no progress known)                             |
+| `.divider`                                  | Lines between the wedges                                                                                                          |
+| `.text`                                     | Text group of a season: `.text.current`, `.text.neighbor.previous`, `.text.neighbor.next`                                         |
+| `.neighbor`                                 | Text groups of the previous and next season                                                                                       |
+| `.icon`                                     | Icon of a season (contains an `ha-icon`)                                                                                          |
+| `.name`                                     | Season name                                                                                                                       |
+| `.percent`                                  | Percentage                                                                                                                        |
+| `.start`, `.until`, `.end`                  | Start date, the word "until" and end date of the current season                                                                   |
+| `.range`                                    | Period of the previous and next season                                                                                            |
+| `.sentence`                                 | Sentence below the wheel (HTML)                                                                                                   |
+| `.sentence-next`                            | Second line of the sentence, inside `.sentence`                                                                                   |
+| `.warning`                                  | Warning shown instead of the wheel                                                                                                |
+| `.hint`                                     | Hint shown when no entity is selected                                                                                             |
+
+Text inside the wheel is SVG text: change its colour with `fill` or `--season-wheel-text-color`, not with `color`.
+
+### Examples
+
+Different winter colour, larger season names and no sentence:
+
+```yaml
+type: custom:season-wheel-card
+entity: sensor.four_seasons_astronomical_current_season
+card_mod:
+  style: |
+    ha-card {
+      --season-wheel-color-winter: #74b9ff;
+      --season-wheel-font-name: 30px;
+    }
+    .sentence {
+      display: none;
+    }
+```
+
+Transparent background without border and a fixed height of 200 px:
+
+```yaml
+type: custom:season-wheel-card
+entity: sensor.four_seasons_astronomical_current_season
+card_mod:
+  style: |
+    ha-card {
+      background: transparent;
+      border: none;
+      box-shadow: none;
+      height: 200px;
+      --season-wheel-divider-color: #1d1f25;
+    }
+```
+
+The dividers use the card background colour by default. With a transparent card, set `--season-wheel-divider-color` to the colour behind the card.
+
+## Documentation
+
+- Release history: [`RELEASENOTES.md`](RELEASENOTES.md) or [Releases](https://github.com/moerk-o/season-wheel-card/releases)
+- Issues and questions: [issue tracker](https://github.com/moerk-o/season-wheel-card/issues)
 
 ## License
 
