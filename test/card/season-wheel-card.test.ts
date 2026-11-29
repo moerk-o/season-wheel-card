@@ -206,6 +206,16 @@ describe('rendering the wheel', () => {
     expect(query(card, '.text.current .name')?.textContent).toBe('Herbst');
   });
 
+  test('without dates of the current season there is no sentence (konzept step 3)', async () => {
+    const mock = new HomeAssistantMock();
+    mock.addEntity(ENTITY, 'autumn', { season_progress: 50 });
+    const card = await renderCard(mock);
+
+    expect(query(card, 'svg.wheel .slice.current.autumn')).not.toBeNull();
+    expect(query(card, '.text.current .start')).toBeNull();
+    expect(query(card, '.sentence')).toBeNull();
+  });
+
   test('show_sentence: false removes the sentence and keeps the wheel', async () => {
     const mock = new HomeAssistantMock();
     addSolsticeHubCalendar(mock);

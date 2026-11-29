@@ -4,7 +4,7 @@ import { normalizeConfig, type NormalizedConfig } from './data/config.js';
 import { discoverSeasonSensors } from './data/discovery.js';
 import { resolveWheelData, type ResolveResult } from './data/resolve.js';
 import type { HomeAssistant } from './hass-types.js';
-import { buildSentence, buildViewModel } from './i18n/view-model.js';
+import { buildSentence, buildViewModel, hasCurrentPeriod } from './i18n/view-model.js';
 import { format, pickLocale, t } from './i18n/translations.js';
 import { cardStyles } from './styles.js';
 import {
@@ -264,7 +264,11 @@ export class SeasonWheelCard extends LitElement {
     // :where(ha-card) defaults, and card-mod appends its own <style> later in this shadow root, so
     // an equally specific ha-card { --season-wheel-color-...: ... } from card-mod still wins.
     const colorCss = colorOverrideCss(config.colors);
-    const sentence = config.show_sentence ? buildSentence(result.data, hass) : undefined;
+    // Without a known period there is no sentence at all (konzept.md section 6, step 3).
+    const sentence =
+      config.show_sentence && hasCurrentPeriod(result.data)
+        ? buildSentence(result.data, hass)
+        : undefined;
     return html`<ha-card>
       ${colorCss ? colorStyle(colorCss) : nothing}
       ${renderWheel(buildViewModel(result.data, config, hass))}

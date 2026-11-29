@@ -48,7 +48,6 @@ const EXPECTED: ReadonlyArray<[TranslationKey, string, string, boolean]> = [
     'It is {season}, from {start} to {end}.',
     false,
   ],
-  ['sentence.main_no_dates', 'Es ist {season}.', 'It is {season}.', false],
   ['sentence.next.spring', 'Danach kommt der Frühling.', 'Next comes spring.', false],
   ['sentence.next.summer', 'Danach kommt der Sommer.', 'Next comes summer.', false],
   ['sentence.next.autumn', 'Danach kommt der Herbst.', 'Next comes autumn.', false],

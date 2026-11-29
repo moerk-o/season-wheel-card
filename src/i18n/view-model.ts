@@ -64,18 +64,21 @@ export function buildViewModel(
   };
 }
 
-export function buildSentence(data: WheelData, hass: HomeAssistant): SentenceViewModel {
+/** Wheel data whose current season has a known period; only then is there a sentence (step 3). */
+export type DatedWheelData = WheelData & { current: SeasonSlot & Period };
+
+export function hasCurrentPeriod(data: WheelData): data is DatedWheelData {
+  return periodOf(data.current) !== undefined;
+}
+
+export function buildSentence(data: DatedWheelData, hass: HomeAssistant): SentenceViewModel {
   const locale = pickLocale(hass);
-  const season = seasonName(data.current, locale);
-  const period = periodOf(data.current);
   return {
-    main: period
-      ? format(t(locale, 'sentence.main'), {
-          season,
-          start: formatDate(period.start, hass),
-          end: formatDate(period.end, hass),
-        })
-      : format(t(locale, 'sentence.main_no_dates'), { season }),
+    main: format(t(locale, 'sentence.main'), {
+      season: seasonName(data.current, locale),
+      start: formatDate(data.current.start, hass),
+      end: formatDate(data.current.end, hass),
+    }),
     next: t(locale, `sentence.next.${data.next.id}`),
   };
 }

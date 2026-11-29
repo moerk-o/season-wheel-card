@@ -1,8 +1,17 @@
-import { buildSentence, buildViewModel } from '../../src/i18n/view-model';
+import { buildSentence, buildViewModel, hasCurrentPeriod } from '../../src/i18n/view-model';
+import type { DatedWheelData } from '../../src/i18n/view-model';
 import { SEASON_ORDER, type SeasonId, type WheelData } from '../../src/types';
 import { HomeAssistantMock, makeAutumnWheelData, makeConfig } from '../helpers';
 
 const NBSP = '\u00a0';
+
+/** buildSentence only takes data with a known current period; the fixtures always have one. */
+function dated(data: WheelData): DatedWheelData {
+  if (!hasCurrentPeriod(data)) {
+    throw new Error('fixture without a current period');
+  }
+  return data;
+}
 
 // The fixture keeps the winter solstice and the spring equinox as instants (20:49 and 20:24 UTC),
 // which fall on 22.12. and 21.03. east of UTC+3. The mockup strings need the European calendar days.
@@ -221,14 +230,16 @@ describe('buildViewModel', () => {
 
 describe('buildSentence', () => {
   test('german sentence with dates matches the mockup', () => {
-    expect(buildSentence(withoutNames(onMockupDays(makeAutumnWheelData())), hassIn('de'))).toEqual({
+    expect(
+      buildSentence(dated(withoutNames(onMockupDays(makeAutumnWheelData()))), hassIn('de'))
+    ).toEqual({
       main: 'Es ist Herbst, vom 23.09.2026 bis 21.12.2026.',
       next: 'Danach kommt der Winter.',
     });
   });
 
   test('english sentence with dates and the HA name', () => {
-    expect(buildSentence(onMockupDays(makeAutumnWheelData()), hassIn('en'))).toEqual({
+    expect(buildSentence(dated(onMockupDays(makeAutumnWheelData())), hassIn('en'))).toEqual({
       main: 'It is Autumn, from 09/23/2026 to 12/21/2026.',
       next: 'Next comes winter.',
     });
@@ -238,22 +249,24 @@ describe('buildSentence', () => {
     const data = onMockupDays(makeAutumnWheelData());
     data.current.name = 'Herbstzeit';
     data.next.name = 'Winterzeit';
-    expect(buildSentence(data, hassIn('de'))).toEqual({
+    expect(buildSentence(dated(data), hassIn('de'))).toEqual({
       main: 'Es ist Herbstzeit, vom 23.09.2026 bis 21.12.2026.',
       next: 'Danach kommt der Winter.',
     });
   });
 
-  test.each([
-    ['start', 'de', 'Es ist Herbst.'],
-    ['end', 'de', 'Es ist Herbst.'],
-    ['both', 'de', 'Es ist Herbst.'],
-    ['both', 'en', 'It is Autumn.'],
-  ] as const)('without %s date in %s the main sentence is "%s"', (missing, language, expected) => {
-    const data = withoutNames(makeAutumnWheelData());
-    if (missing !== 'end') delete data.current.start;
-    if (missing !== 'start') delete data.current.end;
-    expect(buildSentence(data, hassIn(language)).main).toBe(expected);
+  test.each([['start'], ['end'], ['both']] as const)(
+    'without %s date the current season has no period, so there is no sentence',
+    (missing) => {
+      const data = makeAutumnWheelData();
+      if (missing !== 'end') delete data.current.start;
+      if (missing !== 'start') delete data.current.end;
+      expect(hasCurrentPeriod(data)).toBe(false);
+    }
+  );
+
+  test('with both dates the current season has a period', () => {
+    expect(hasCurrentPeriod(makeAutumnWheelData())).toBe(true);
   });
 
   const NEXT: Record<'de' | 'en', Record<SeasonId, string>> = {
@@ -276,6 +289,6 @@ describe('buildSentence', () => {
   )('in %s the next sentence for %s uses the full phrase', (language, id) => {
     const data = makeAutumnWheelData();
     data.next = { ...data.next, id, name: 'ignored HA name' };
-    expect(buildSentence(data, hassIn(language)).next).toBe(NEXT[language][id]);
+    expect(buildSentence(dated(data), hassIn(language)).next).toBe(NEXT[language][id]);
   });
 });
