@@ -8,13 +8,18 @@
 
 ## What the card shows
 
-- A full disc divided into five equal wedges of 72°. The current season takes two of them (144°) and sits at the top, the previous season on the left, the next season on the right, and the fourth season at the bottom.
-- The disc fades out towards the bottom, so the previous and next season stay readable and the fourth season shows at most as a tip.
-- The progress of the current season runs clockwise along the top field: the part already reached is brighter, the rest is darker.
-- The top field shows icon, name, percentage, start date with year, "until" and end date with year. The previous and next season show icon, name and their period without year (`21.06. to 23.09.`).
-- Below the wheel a sentence: "It is Autumn, from 23.09.2026 to 21.12.2026." and, smaller, "Next comes winter."
+The current season sits at the top of the wheel and takes twice the space of the others. The previous season is on the left, the next one on the right, the fourth fades out at the bottom. The top field fills clockwise with the progress of the season and shows icon, name, percentage and the period. A sentence below the wheel sums it up: "It is Autumn, from 23.09.2026 to 21.12.2026. Next comes winter."
 
-When the season changes, the new season moves to the top and the others move one position on. The card only displays data: tapping it does nothing, and it does not calculate seasons itself.
+When the season changes, the wheel moves on by one position. The card only displays data: it does not calculate seasons, and tapping it does nothing.
+
+The card fits a popup on a wall tablet as well as a full-width card on a phone, and it works with dark and light themes.
+
+## Requirements
+
+- An entity whose state is `spring`, `summer`, `autumn` or `winter`.
+- Recommended: the [SolsticeHub](https://github.com/moerk-o/SolsticeHub) integration. It provides the progress and all season dates, so the card needs a single line of configuration. Both its astronomical and meteorological calendar work, on both hemispheres.
+- Without SolsticeHub, for example with Home Assistant's built-in Season integration, the progress and the dates come from your own helpers or sensors; see [Using other data sources](#using-other-data-sources).
+- Optional: [card-mod](https://github.com/thomasloven/lovelace-card-mod) for custom styling.
 
 ## Installation
 
@@ -50,22 +55,31 @@ type: custom:season-wheel-card
 entity: sensor.four_seasons_astronomical_current_season
 ```
 
-The card reads the season and the attribute `season_progress` from this entity and finds the four date sensors (spring equinox, summer solstice, autumn equinox, winter solstice) on the same SolsticeHub device by itself. This works for the astronomical and the meteorological calendar and on both hemispheres, because SolsticeHub already provides the local season dates.
+The card reads the season and the attribute `season_progress` from this entity and finds the four date sensors (spring equinox, summer solstice, autumn equinox, winter solstice) on the same SolsticeHub device by itself.
 
-When the card is added from the card picker, it preselects an entity whose state is a season, a SolsticeHub entity first.
+When the card is added from the card picker, it preselects a SolsticeHub season entity if there is one.
 
 ### Options
 
-| Option          | Type    | Default                                                                                          | Description                                                                                                                                                          |
-| --------------- | ------- | ------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `entity`        | string  | required                                                                                         | Entity with the current season. Its state must be `spring`, `summer`, `autumn` or `winter`.                                                                          |
-| `show_progress` | boolean | `true`                                                                                           | Shows the progress as fill: the reached part of the top field is brighter. With `false` the top field is one solid colour (opacity 0.72).                            |
-| `show_percent`  | boolean | `true`                                                                                           | Shows the percentage as text in the top field (`75 %`).                                                                                                              |
-| `show_sentence` | boolean | `true`                                                                                           | Shows the sentence below the wheel.                                                                                                                                  |
-| `colors`        | map     | spring `#4cd137`, summer `#fbc531`, autumn `#ff9f43`, winter `#54a0ff`                           | Colour per season, keys `spring`, `summer`, `autumn`, `winter`. Any CSS colour value. Seasons left out keep their default.                                           |
-| `icons`         | map     | spring `mdi:flower`, summer `mdi:white-balance-sunny`, autumn `mdi:leaf`, winter `mdi:snowflake` | Icon per season, keys `spring`, `summer`, `autumn`, `winter`. Seasons left out keep their default.                                                                   |
-| `progress`      | object  | attribute `season_progress` of `entity`                                                          | Source of the progress in percent: `entity`, optional `attribute`. Without `attribute` the state is read. See [Using other data sources](#using-other-data-sources). |
-| `seasons`       | map     | found on the SolsticeHub device                                                                  | Date sources per season: `next_start` and `last_start`, each with `entity` and optional `attribute`. See [Using other data sources](#using-other-data-sources).      |
+| Option          | Type    | Default                         | Description                                                                            |
+| --------------- | ------- | ------------------------------- | -------------------------------------------------------------------------------------- |
+| `entity`        | string  | required                        | Entity with the current season (`spring`, `summer`, `autumn`, `winter`)                |
+| `show_progress` | boolean | `true`                          | Progress as fill of the top field; with `false` the field is one solid colour          |
+| `show_percent`  | boolean | `true`                          | Percentage as text in the top field                                                    |
+| `show_sentence` | boolean | `true`                          | Sentence below the wheel                                                               |
+| `colors`        | map     | see below                       | Colour per season, any CSS colour                                                      |
+| `icons`         | map     | see below                       | Icon per season, any `mdi:` icon                                                       |
+| `progress`      | object  | `season_progress` of `entity`   | Source of the progress in percent, see [other data sources](#using-other-data-sources) |
+| `seasons`       | map     | found on the SolsticeHub device | Date sources per season, see [other data sources](#using-other-data-sources)           |
+
+`colors` and `icons` take the keys `spring`, `summer`, `autumn` and `winter`. Seasons left out keep their default:
+
+| Season | Colour    | Icon                      |
+| ------ | --------- | ------------------------- |
+| spring | `#4cd137` | `mdi:flower`              |
+| summer | `#fbc531` | `mdi:white-balance-sunny` |
+| autumn | `#ff9f43` | `mdi:leaf`                |
+| winter | `#54a0ff` | `mdi:snowflake`           |
 
 The three switches are independent of each other; every combination is allowed, for example the fill without the percentage or the percentage without the fill.
 
@@ -241,8 +255,19 @@ card_mod:
 
 The dividers use the card background colour by default. With a transparent card, set `--season-wheel-divider-color` to the colour behind the card.
 
+## Troubleshooting
+
+**The card does not appear or shows "Custom element doesn't exist".** Check that the resource is registered as a JavaScript module, then reload the browser and clear its cache. In the Companion app, clear the frontend cache in the app settings.
+
+**The wheel shows no dates and no sentence.** The card did not find the date sensors. With SolsticeHub, make sure `entity` is the "current season" sensor of a SolsticeHub calendar, not a sensor of another integration. Without SolsticeHub, set `seasons` for all four seasons.
+
+**The same date appears as end of one season and start of the next.** This is intended; see [Using other data sources](#using-other-data-sources).
+
+**A colour set with card-mod has no effect.** Set the variable on `ha-card`, for example `ha-card { --season-wheel-color-winter: #74b9ff; }`. Text inside the wheel is SVG text and takes `fill`, not `color`.
+
 ## Documentation
 
+- Technical reference for maintainers: [`TECHNICAL_REFERENCE.md`](TECHNICAL_REFERENCE.md)
 - Release history: [`RELEASENOTES.md`](RELEASENOTES.md) or [Releases](https://github.com/moerk-o/season-wheel-card/releases)
 - Issues and questions: [issue tracker](https://github.com/moerk-o/season-wheel-card/issues)
 
