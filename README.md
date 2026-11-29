@@ -4,7 +4,7 @@
 
 [![hacs_badge](https://img.shields.io/badge/HACS-Custom-orange.svg)](https://hacs.xyz/)
 
-![Season Wheel Card showing autumn at 75 %](screenshot.png)
+![Season Wheel Card showing autumn at 75%](screenshot.png)
 
 ## What the card shows
 
