@@ -1,18 +1,281 @@
 import { buildSentence, buildViewModel } from '../../src/i18n/view-model';
+import { SEASON_ORDER, type SeasonId, type WheelData } from '../../src/types';
 import { HomeAssistantMock, makeAutumnWheelData, makeConfig } from '../helpers';
 
+const NBSP = '\u00a0';
+
+// The fixture keeps the winter solstice and the spring equinox as instants (20:49 and 20:24 UTC),
+// which fall on 22.12. and 21.03. east of UTC+3. The mockup strings need the European calendar days.
+function onMockupDays(data: WheelData): WheelData {
+  return {
+    ...data,
+    current: { ...data.current, end: new Date(2026, 11, 21) },
+    next: { ...data.next, start: new Date(2026, 11, 21), end: new Date(2027, 2, 20) },
+  };
+}
+
+function localDay(date: Date): string {
+  const pad = (value: number): string => String(value).padStart(2, '0');
+  return `${pad(date.getDate())}.${pad(date.getMonth() + 1)}.${date.getFullYear()}`;
+}
+
+/** The autumn fixture as delivered when HA has no translated names: the card's own words apply. */
+function withoutNames(data: WheelData): WheelData {
+  return {
+    current: { ...data.current, name: '' },
+    previous: { ...data.previous, name: '' },
+    next: { ...data.next, name: '' },
+    hidden: { ...data.hidden, name: '' },
+    progress: data.progress,
+  };
+}
+
+function hassIn(language: string): HomeAssistantMock['hass'] {
+  return new HomeAssistantMock(language).hass;
+}
+
 describe('buildViewModel', () => {
-  test('is not implemented yet and throws', () => {
-    const { hass } = new HomeAssistantMock();
-    expect(() => buildViewModel(makeAutumnWheelData(), makeConfig(), hass)).toThrow(
-      'not implemented'
+  test('autumn in german gives the strings of the mockup', () => {
+    const viewModel = buildViewModel(
+      withoutNames(onMockupDays(makeAutumnWheelData())),
+      makeConfig(),
+      hassIn('de')
     );
+    expect(viewModel).toEqual({
+      current: {
+        id: 'autumn',
+        icon: 'mdi:leaf',
+        name: 'Herbst',
+        percent: `75${NBSP}%`,
+        start: '23.09.2026',
+        until: 'bis',
+        end: '21.12.2026',
+      },
+      previous: {
+        id: 'summer',
+        icon: 'mdi:white-balance-sunny',
+        name: 'Sommer',
+        range: '21.06. bis 23.09.',
+      },
+      next: { id: 'winter', icon: 'mdi:snowflake', name: 'Winter', range: '21.12. bis 20.03.' },
+      hidden: { id: 'spring' },
+      progress: 0.753,
+      showProgress: true,
+      showPercent: true,
+    });
+  });
+
+  test('autumn in english uses the english words and formats', () => {
+    const viewModel = buildViewModel(
+      withoutNames(onMockupDays(makeAutumnWheelData())),
+      makeConfig(),
+      hassIn('en')
+    );
+    expect(viewModel.current).toEqual({
+      id: 'autumn',
+      icon: 'mdi:leaf',
+      name: 'Autumn',
+      percent: '75%',
+      start: '09/23/2026',
+      until: 'until',
+      end: '12/21/2026',
+    });
+    expect(viewModel.previous.range).toBe('06/21 to 09/23');
+    expect(viewModel.next.range).toBe('12/21 to 03/20');
+  });
+
+  test('names provided by HA win over the card words', () => {
+    const data = makeAutumnWheelData();
+    data.current.name = 'Herbst (astronomisch)';
+    const viewModel = buildViewModel(data, makeConfig(), hassIn('de'));
+    expect(viewModel.current.name).toBe('Herbst (astronomisch)');
+    expect(viewModel.previous.name).toBe('Summer');
+    expect(viewModel.next.name).toBe('Winter');
+  });
+
+  test('empty names fall back per slot to the card words', () => {
+    const data = makeAutumnWheelData();
+    data.previous.name = '';
+    const viewModel = buildViewModel(data, makeConfig(), hassIn('de'));
+    expect(viewModel.previous.name).toBe('Sommer');
+    expect(viewModel.current.name).toBe('Autumn');
+  });
+
+  test('the hidden season carries only its id', () => {
+    const viewModel = buildViewModel(makeAutumnWheelData(), makeConfig(), hassIn('de'));
+    expect(viewModel.hidden).toEqual({ id: 'spring' });
+  });
+
+  test.each(['start', 'end', 'both'] as const)(
+    'current without %s date has neither date but keeps "bis"',
+    (missing) => {
+      const data = makeAutumnWheelData();
+      if (missing !== 'end') delete data.current.start;
+      if (missing !== 'start') delete data.current.end;
+      const viewModel = buildViewModel(data, makeConfig(), hassIn('de'));
+      expect(viewModel.current.start).toBeUndefined();
+      expect(viewModel.current.end).toBeUndefined();
+      expect(viewModel.current.until).toBe('bis');
+      expect(viewModel.previous.range).toBe('21.06. bis 23.09.');
+    }
+  );
+
+  test.each(['start', 'end', 'both'] as const)(
+    'neighbours without %s date have no range',
+    (missing) => {
+      const data = makeAutumnWheelData();
+      for (const slot of [data.previous, data.next]) {
+        if (missing !== 'end') delete slot.start;
+        if (missing !== 'start') delete slot.end;
+      }
+      const viewModel = buildViewModel(data, makeConfig(), hassIn('de'));
+      expect(viewModel.previous.range).toBeUndefined();
+      expect(viewModel.next.range).toBeUndefined();
+      expect(viewModel.current.start).toBe('23.09.2026');
+    }
+  );
+
+  test('only the neighbour with both dates gets a range', () => {
+    const data = makeAutumnWheelData();
+    delete data.next.end;
+    const viewModel = buildViewModel(data, makeConfig(), hassIn('de'));
+    expect(viewModel.previous.range).toBe('21.06. bis 23.09.');
+    expect(viewModel.next.range).toBeUndefined();
+  });
+
+  test('no dates anywhere leaves every date text undefined', () => {
+    const data = makeAutumnWheelData();
+    for (const slot of [data.current, data.previous, data.next]) {
+      delete slot.start;
+      delete slot.end;
+    }
+    const viewModel = buildViewModel(data, makeConfig(), hassIn('en'));
+    expect(viewModel.current).toEqual({
+      id: 'autumn',
+      icon: 'mdi:leaf',
+      name: 'Autumn',
+      percent: '75%',
+      start: undefined,
+      until: 'until',
+      end: undefined,
+    });
+    expect(viewModel.previous.range).toBeUndefined();
+    expect(viewModel.next.range).toBeUndefined();
+  });
+
+  test('missing progress gives neither percent nor progress', () => {
+    const data = makeAutumnWheelData();
+    delete data.progress;
+    const viewModel = buildViewModel(data, makeConfig(), hassIn('de'));
+    expect(viewModel.current.percent).toBeUndefined();
+    expect(viewModel.progress).toBeUndefined();
+  });
+
+  test('progress 0 is a value, not a missing progress', () => {
+    const data = makeAutumnWheelData();
+    data.progress = 0;
+    const viewModel = buildViewModel(data, makeConfig(), hassIn('de'));
+    expect(viewModel.current.percent).toBe(`0${NBSP}%`);
+    expect(viewModel.progress).toBe(0);
+  });
+
+  test('progress 99.6 rounds to 100 % in the text but keeps the exact fraction', () => {
+    const data = makeAutumnWheelData();
+    data.progress = 99.6;
+    const viewModel = buildViewModel(data, makeConfig(), hassIn('en'));
+    expect(viewModel.current.percent).toBe('100%');
+    expect(viewModel.progress).toBeCloseTo(0.996);
+  });
+
+  test.each([
+    [false, false],
+    [false, true],
+    [true, false],
+  ])('show_progress %s and show_percent %s pass through unchanged', (showProgress, showPercent) => {
+    const config = makeConfig({ show_progress: showProgress, show_percent: showPercent });
+    const viewModel = buildViewModel(makeAutumnWheelData(), config, hassIn('de'));
+    expect(viewModel.showProgress).toBe(showProgress);
+    expect(viewModel.showPercent).toBe(showPercent);
+    // The renderer applies the switches; the texts stay available.
+    expect(viewModel.current.percent).toBe(`75${NBSP}%`);
+    expect(viewModel.progress).toBe(0.753);
+  });
+
+  test('a timestamp is shown on its local calendar day', () => {
+    const data = makeAutumnWheelData();
+    const viewModel = buildViewModel(data, makeConfig(), hassIn('de'));
+    expect(viewModel.current.end).toBe(localDay(data.current.end as Date));
+    expect(viewModel.next.range).toBe(
+      `${localDay(data.next.start as Date).slice(0, 6)} bis ${localDay(data.next.end as Date).slice(0, 6)}`
+    );
+  });
+
+  test('honours the HA date format', () => {
+    const { hass } = new HomeAssistantMock('de');
+    hass.locale = { language: 'de', date_format: 'YMD' };
+    const viewModel = buildViewModel(makeAutumnWheelData(), makeConfig(), hass);
+    expect(viewModel.current.start).toBe('2026.09.23');
+    expect(viewModel.previous.range).toBe('06.21. bis 09.23.');
   });
 });
 
 describe('buildSentence', () => {
-  test('is not implemented yet and throws', () => {
-    const { hass } = new HomeAssistantMock();
-    expect(() => buildSentence(makeAutumnWheelData(), hass)).toThrow('not implemented');
+  test('german sentence with dates matches the mockup', () => {
+    expect(buildSentence(withoutNames(onMockupDays(makeAutumnWheelData())), hassIn('de'))).toEqual({
+      main: 'Es ist Herbst, vom 23.09.2026 bis 21.12.2026.',
+      next: 'Danach kommt der Winter.',
+    });
+  });
+
+  test('english sentence with dates and the HA name', () => {
+    expect(buildSentence(onMockupDays(makeAutumnWheelData()), hassIn('en'))).toEqual({
+      main: 'It is Autumn, from 09/23/2026 to 12/21/2026.',
+      next: 'Next comes winter.',
+    });
+  });
+
+  test('the HA name is used in the main sentence, the card words in the next sentence', () => {
+    const data = onMockupDays(makeAutumnWheelData());
+    data.current.name = 'Herbstzeit';
+    data.next.name = 'Winterzeit';
+    expect(buildSentence(data, hassIn('de'))).toEqual({
+      main: 'Es ist Herbstzeit, vom 23.09.2026 bis 21.12.2026.',
+      next: 'Danach kommt der Winter.',
+    });
+  });
+
+  test.each([
+    ['start', 'de', 'Es ist Herbst.'],
+    ['end', 'de', 'Es ist Herbst.'],
+    ['both', 'de', 'Es ist Herbst.'],
+    ['both', 'en', 'It is Autumn.'],
+  ] as const)('without %s date in %s the main sentence is "%s"', (missing, language, expected) => {
+    const data = withoutNames(makeAutumnWheelData());
+    if (missing !== 'end') delete data.current.start;
+    if (missing !== 'start') delete data.current.end;
+    expect(buildSentence(data, hassIn(language)).main).toBe(expected);
+  });
+
+  const NEXT: Record<'de' | 'en', Record<SeasonId, string>> = {
+    de: {
+      spring: 'Danach kommt der Frühling.',
+      summer: 'Danach kommt der Sommer.',
+      autumn: 'Danach kommt der Herbst.',
+      winter: 'Danach kommt der Winter.',
+    },
+    en: {
+      spring: 'Next comes spring.',
+      summer: 'Next comes summer.',
+      autumn: 'Next comes autumn.',
+      winter: 'Next comes winter.',
+    },
+  };
+
+  test.each(
+    (['de', 'en'] as const).flatMap((language) => SEASON_ORDER.map((id) => [language, id] as const))
+  )('in %s the next sentence for %s uses the full phrase', (language, id) => {
+    const data = makeAutumnWheelData();
+    data.next = { ...data.next, id, name: 'ignored HA name' };
+    expect(buildSentence(data, hassIn(language)).next).toBe(NEXT[language][id]);
   });
 });
