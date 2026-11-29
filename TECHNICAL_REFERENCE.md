@@ -794,7 +794,7 @@ SeasonWheel/
 ├── .prettierrc
 ├── .nvmrc                        # Node 24
 ├── hacs.json
-└── README.md, RELEASENOTES.md, TECHNICAL_REFERENCE.md, LICENSE, screenshot.png
+└── README.md, RELEASENOTES.md, TECHNICAL_REFERENCE.md, LICENSE (MIT), THIRD_PARTY_LICENSES.md (Lit, BSD 3-Clause), screenshot.png
 ```
 
 ### 7.4 Dependencies

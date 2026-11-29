@@ -1,14 +1,17 @@
 # Third-party licenses
 
-The release file `season-wheel-card.js` bundles the following third-party software.
+The release file `season-wheel-card.js` bundles the following third-party software. Nothing else from
+other projects is included; the icons are drawn by Home Assistant itself and are not part of the file.
 
 ## Lit
 
-Packages `lit`, `lit-html`, `lit-element` and `@lit/reactive-element` (https://lit.dev/)
+Packages `lit-html`, `lit-element` and `@lit/reactive-element` (https://lit.dev/), used through the
+package `lit`. All four packages carry the same license text:
 
 ```text
 BSD 3-Clause License
-BSD 3-Clause License
+
+Copyright (c) 2017 Google LLC. All rights reserved.
 
 Redistribution and use in source and binary forms, with or without
 modification, are permitted provided that the following conditions are met:
