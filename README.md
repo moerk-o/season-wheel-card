@@ -12,7 +12,7 @@
 - The disc fades out towards the bottom, so the previous and next season stay readable and the fourth season shows at most as a tip.
 - The progress of the current season runs clockwise along the top field: the part already reached is brighter, the rest is darker.
 - The top field shows icon, name, percentage, start date with year, "until" and end date with year. The previous and next season show icon, name and their period without year (`21.06. to 23.09.`).
-- Below the wheel a sentence: "It is autumn, from 23.09.2026 to 21.12.2026." and, smaller, "Next comes winter."
+- Below the wheel a sentence: "It is Autumn, from 23.09.2026 to 21.12.2026." and, smaller, "Next comes winter."
 
 When the season changes, the new season moves to the top and the others move one position on. The card only displays data: tapping it does nothing, and it does not calculate seasons itself.
 

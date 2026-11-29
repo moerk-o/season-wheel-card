@@ -39,7 +39,7 @@ declare global {
   }
 }
 
-/** The static API of the card-mod element that is used here (card-mod 3). */
+/** The static API of the card-mod element that is used here (same in card-mod 3 and 4). */
 type CardModConstructor = CustomElementConstructor & {
   applyToElement?: (
     element: HTMLElement,
