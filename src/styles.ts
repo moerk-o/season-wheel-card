@@ -1,4 +1,13 @@
-import { css } from 'lit';
+import { css, unsafeCSS } from 'lit';
+import { DEFAULT_COLORS, SEASON_ORDER } from './types.js';
+
+// Built from the constants so the stylesheet and the editor defaults cannot drift apart.
+const seasonColorDefaults = unsafeCSS(
+  SEASON_ORDER.map((id) => `--season-wheel-color-${id}: ${DEFAULT_COLORS[id]};`).join('\n')
+);
+const sliceFills = unsafeCSS(
+  SEASON_ORDER.map((id) => `.slice.${id} { fill: var(--season-wheel-color-${id}); }`).join('\n')
+);
 
 export const cardStyles = css`
   :host {
@@ -7,5 +16,119 @@ export const cardStyles = css`
 
   ha-card {
     display: block;
+  }
+
+  /*
+   * Theme variables (konzept.md appendix D, rule 4). :where() gives the defaults zero specificity:
+   * Lit's adopted stylesheet is ordered after card-mod's <style>, so a plain ha-card selector
+   * would win the tie and card-mod's ha-card { --season-wheel-...: ... } would have no effect.
+   */
+  :where(ha-card) {
+    ${seasonColorDefaults}
+    --season-wheel-opacity-done: 0.72;
+    --season-wheel-opacity-open: 0.22;
+    --season-wheel-opacity-neighbor: 0.6;
+    --season-wheel-divider-color: var(--ha-card-background, var(--card-background-color, #1d1f25));
+    --season-wheel-divider-width: 2;
+    --season-wheel-text-color: #fff;
+    --season-wheel-text-outline: rgba(20, 21, 26, 0.55);
+    --season-wheel-text-outline-width: 3;
+    --season-wheel-font-name: 26px;
+    --season-wheel-font-percent: 20px;
+    --season-wheel-font-date: 14px;
+    --season-wheel-font-until: 12px;
+    --season-wheel-font-neighbor-name: 14px;
+    --season-wheel-font-neighbor-range: 11.5px;
+    --season-wheel-icon-size: 32px;
+    --season-wheel-icon-size-neighbor: 22px;
+  }
+
+  /* The SVG fills the card width; its height follows from the viewBox (appendix D, rule 3). */
+  svg.wheel {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+
+  /* Slices: colour per season, opacity per position. */
+  ${sliceFills}
+
+  .slice.previous,
+  .slice.next,
+  .slice.hidden {
+    opacity: var(--season-wheel-opacity-neighbor);
+  }
+
+  .slice.current {
+    opacity: var(--season-wheel-opacity-open);
+  }
+
+  .slice.current.solid,
+  .slice.progress {
+    opacity: var(--season-wheel-opacity-done);
+  }
+
+  .divider {
+    stroke: var(--season-wheel-divider-color);
+    stroke-width: var(--season-wheel-divider-width);
+  }
+
+  /* Text */
+  .text text {
+    fill: var(--season-wheel-text-color);
+  }
+
+  .text.current text {
+    stroke: var(--season-wheel-text-outline);
+    stroke-width: var(--season-wheel-text-outline-width);
+    stroke-linejoin: round;
+    paint-order: stroke;
+  }
+
+  .text.current .name {
+    font-size: var(--season-wheel-font-name);
+    font-weight: 700;
+  }
+
+  .text.current .percent {
+    font-size: var(--season-wheel-font-percent);
+    font-weight: 700;
+  }
+
+  .text.current .start,
+  .text.current .end {
+    font-size: var(--season-wheel-font-date);
+  }
+
+  .text.current .until {
+    font-size: var(--season-wheel-font-until);
+  }
+
+  .text.neighbor .name {
+    font-size: var(--season-wheel-font-neighbor-name);
+    font-weight: 600;
+  }
+
+  .text.neighbor .range {
+    font-size: var(--season-wheel-font-neighbor-range);
+  }
+
+  /* Icons: the foreignObject box is geometry; a larger icon size may spill over it, centred. */
+  .icon {
+    overflow: visible;
+  }
+
+  .icon ha-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+    color: var(--season-wheel-text-color);
+    --mdc-icon-size: var(--season-wheel-icon-size);
+  }
+
+  .text.neighbor .icon ha-icon {
+    --mdc-icon-size: var(--season-wheel-icon-size-neighbor);
   }
 `;

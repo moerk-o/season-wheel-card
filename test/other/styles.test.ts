@@ -1,10 +1,119 @@
 import { cardStyles } from '../../src/styles';
+import { DEFAULT_COLORS, SEASON_ORDER } from '../../src/types';
 
-describe('cardStyles', () => {
+const text = cardStyles.cssText;
+
+/** Value of a custom property declaration, whitespace-normalised. */
+function declared(name: string): string | undefined {
+  const match = new RegExp(`${name}:\\s*([^;]+);`).exec(text);
+  return match?.[1]?.trim();
+}
+
+describe('cardStyles: layout', () => {
   test('host and ha-card are block elements without forced dimensions', () => {
-    const text = cardStyles.cssText;
     expect(text).toMatch(/:host\s*{\s*display: block;\s*}/);
     expect(text).toMatch(/ha-card\s*{\s*display: block;\s*}/);
-    expect(text).not.toMatch(/height|!important/);
+    expect(text).not.toMatch(/min-height|max-height/);
+    // The only heights: auto for the svg (from the viewBox) and 100 % for an icon inside its box.
+    const heights = Array.from(text.matchAll(/[^-]height:\s*([^;]+);/g), (match) => match[1]);
+    expect(heights.sort()).toEqual(['100%', 'auto']);
+  });
+
+  test('the wheel svg fills the width and takes its height from the viewBox', () => {
+    expect(text).toMatch(/svg\.wheel\s*{\s*display: block;\s*width: 100%;\s*height: auto;\s*}/);
+  });
+
+  test('contains no !important and sets no font family', () => {
+    expect(text).not.toContain('!important');
+    expect(text).not.toMatch(/font-family/);
+  });
+});
+
+describe('cardStyles: CSS custom properties', () => {
+  test.each(SEASON_ORDER)('season colour for %s defaults to DEFAULT_COLORS', (season) => {
+    expect(declared(`--season-wheel-color-${season}`)).toBe(DEFAULT_COLORS[season]);
+  });
+
+  test.each([
+    ['--season-wheel-opacity-done', '0.72'],
+    ['--season-wheel-opacity-open', '0.22'],
+    ['--season-wheel-opacity-neighbor', '0.6'],
+    [
+      '--season-wheel-divider-color',
+      'var(--ha-card-background, var(--card-background-color, #1d1f25))',
+    ],
+    ['--season-wheel-divider-width', '2'],
+    ['--season-wheel-text-color', '#fff'],
+    ['--season-wheel-text-outline', 'rgba(20, 21, 26, 0.55)'],
+    ['--season-wheel-text-outline-width', '3'],
+    ['--season-wheel-font-name', '26px'],
+    ['--season-wheel-font-percent', '20px'],
+    ['--season-wheel-font-date', '14px'],
+    ['--season-wheel-font-until', '12px'],
+    ['--season-wheel-font-neighbor-name', '14px'],
+    ['--season-wheel-font-neighbor-range', '11.5px'],
+    ['--season-wheel-icon-size', '32px'],
+    ['--season-wheel-icon-size-neighbor', '22px'],
+  ])('%s defaults to %s', (name, value) => {
+    expect(declared(name)).toBe(value);
+  });
+
+  test('the defaults are declared on ha-card with zero specificity so card-mod can override them', () => {
+    const block = /:where\(ha-card\)\s*{([^}]*)}/.exec(text)?.[1] ?? '';
+    const names = Array.from(block.matchAll(/(--season-wheel-[\w-]+):/g), (match) => match[1]);
+    expect(names).toHaveLength(20);
+    expect(new Set(names).size).toBe(20);
+  });
+
+  test('every --season-wheel-* variable that is used is also declared', () => {
+    const used = new Set(Array.from(text.matchAll(/var\((--season-wheel-[\w-]+)\)/g), (m) => m[1]));
+    for (const name of used) {
+      expect(declared(name as string)).toBeDefined();
+    }
+  });
+});
+
+describe('cardStyles: wheel rules', () => {
+  test.each(SEASON_ORDER)('slices of %s take their fill from the season variable', (season) => {
+    expect(text).toContain(`.slice.${season} { fill: var(--season-wheel-color-${season}); }`);
+  });
+
+  test('current, solid, progress and neighbour slices use the three opacities', () => {
+    expect(text).toMatch(/\.slice\.current\s*{\s*opacity: var\(--season-wheel-opacity-open\);/);
+    expect(text).toMatch(
+      /\.slice\.current\.solid,\s*\.slice\.progress\s*{\s*opacity: var\(--season-wheel-opacity-done\);/
+    );
+    expect(text).toMatch(
+      /\.slice\.previous,\s*\.slice\.next,\s*\.slice\.hidden\s*{\s*opacity: var\(--season-wheel-opacity-neighbor\);/
+    );
+  });
+
+  test('current text has the outline painted behind the glyphs', () => {
+    const block = /\.text\.current text\s*{([^}]*)}/.exec(text)?.[1] ?? '';
+    expect(block).toContain('stroke: var(--season-wheel-text-outline);');
+    expect(block).toContain('stroke-width: var(--season-wheel-text-outline-width);');
+    expect(block).toContain('stroke-linejoin: round;');
+    expect(block).toContain('paint-order: stroke;');
+  });
+
+  test.each([
+    ['.text.current .name', '--season-wheel-font-name', '700'],
+    ['.text.current .percent', '--season-wheel-font-percent', '700'],
+    ['.text.neighbor .name', '--season-wheel-font-neighbor-name', '600'],
+  ])('%s uses %s with weight %s', (selector, variable, weight) => {
+    const escaped = selector.replace(/\./g, '\\.');
+    const block = new RegExp(`${escaped}\\s*{([^}]*)}`).exec(text)?.[1] ?? '';
+    expect(block).toContain(`font-size: var(${variable});`);
+    expect(block).toContain(`font-weight: ${weight};`);
+  });
+
+  test('icons are sized and coloured through ha-icon variables', () => {
+    expect(text).toMatch(
+      /\.icon ha-icon\s*{[^}]*--mdc-icon-size: var\(--season-wheel-icon-size\);/
+    );
+    expect(text).toMatch(/\.icon ha-icon\s*{[^}]*color: var\(--season-wheel-text-color\);/);
+    expect(text).toMatch(
+      /\.text\.neighbor \.icon ha-icon\s*{\s*--mdc-icon-size: var\(--season-wheel-icon-size-neighbor\);/
+    );
   });
 });

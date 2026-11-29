@@ -8,9 +8,16 @@ export function polar(r: number, angleDeg: number): { x: number; y: number } {
   return { x: CENTER.x + r * Math.sin(rad), y: CENTER.y - r * Math.cos(rad) };
 }
 
-// Rounding keeps the path strings short and free of floating point noise such as 1e-14.
+/**
+ * Rounds to three decimals. Keeps attribute and path strings short and free of floating point
+ * noise such as 230.00000000000003 or 1e-14.
+ */
+export function round3(value: number): number {
+  return Math.round(value * 1000) / 1000;
+}
+
 function fmt(value: number): string {
-  return String(Math.round(value * 1000) / 1000);
+  return String(round3(value));
 }
 
 /** Closed pie slice from CENTER to the rim, running clockwise from startDeg to endDeg. */
