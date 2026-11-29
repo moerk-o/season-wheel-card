@@ -51,6 +51,8 @@ export interface WheelViewModel {
   hidden: { id: SeasonId };
   /** 0..1 fraction used for the progress wedge, undefined = no progress wedge */
   progress?: number;
+  /** Accessible name of the wheel graphic */
+  label: string;
   showProgress: boolean;
   showPercent: boolean;
 }

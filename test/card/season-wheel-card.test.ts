@@ -63,6 +63,23 @@ describe('card registration', () => {
     expect(target.customCards).toEqual([CARD_ENTRY]);
   });
 
+  test('registerCustomCard does not add the card a second time', () => {
+    const target = { customCards: [{ ...CARD_ENTRY }] };
+    registerCustomCard(target);
+    expect(target.customCards).toEqual([CARD_ENTRY]);
+  });
+
+  test('loading the resource a second time neither throws nor adds a second entry', async () => {
+    await jest.isolateModulesAsync(async () => {
+      await expect(import('../../src/season-wheel-card')).resolves.toBeDefined();
+    });
+    expect(customElements.get('season-wheel-card')).toBe(SeasonWheelCard);
+    expect(customElements.get('season-wheel-card-editor')).toBe(SeasonWheelCardEditor);
+    expect(window.customCards?.filter((entry) => entry.type === 'season-wheel-card')).toHaveLength(
+      1
+    );
+  });
+
   test('registerCustomCard appends to an existing list of other cards', () => {
     const other: CustomCardEntry = {
       type: 'other-card',
@@ -187,7 +204,7 @@ describe('rendering the wheel', () => {
     expect(sentence?.tagName).toBe('DIV');
     expect(sentence?.previousElementSibling?.tagName.toLowerCase()).toBe('svg');
     expect(sentence?.textContent).toBe(
-      'It is Autumn, from 09/23/2026 to 12/21/2026.Next comes winter.'
+      'It is Autumn, from 09/23/2026 to 12/21/2026. Next comes winter.'
     );
     expect(sentence?.querySelector('span.sentence-next')?.textContent).toBe('Next comes winter.');
   });
@@ -200,7 +217,7 @@ describe('rendering the wheel', () => {
 
     const sentence = query(card, '.sentence');
     expect(sentence?.textContent).toBe(
-      'Es ist Herbst, vom 23.09.2026 bis 21.12.2026.Danach kommt der Winter.'
+      'Es ist Herbst, vom 23.09.2026 bis 21.12.2026. Danach kommt der Winter.'
     );
     expect(query(card, '.sentence-next')?.textContent).toBe('Danach kommt der Winter.');
     expect(query(card, '.text.current .name')?.textContent).toBe('Herbst');
@@ -263,7 +280,7 @@ describe('colour option', () => {
 
     const style = query(card, 'ha-card > style');
     expect(style?.textContent).toBe(
-      'ha-card { --season-wheel-color-autumn: orange; --season-wheel-color-winter: #74b9ff; }'
+      ':where(ha-card) { --season-wheel-color-autumn: orange; --season-wheel-color-winter: #74b9ff; }'
     );
     expect(style?.nextElementSibling?.tagName.toLowerCase()).toBe('svg');
   });
@@ -273,14 +290,39 @@ describe('colour option', () => {
     ['a closing brace', 'red } ha-card { display: none'],
     ['an opening brace', 'red { x'],
     ['only whitespace', '   '],
+    ['!important', 'red !important'],
   ])('a colour with %s is dropped', async (_label, value) => {
     const mock = new HomeAssistantMock();
     addSolsticeHubCalendar(mock);
     const card = await renderCard(mock, { colors: { summer: value, spring: 'lime' } });
 
     expect(query(card, 'ha-card > style')?.textContent).toBe(
-      'ha-card { --season-wheel-color-spring: lime; }'
+      ':where(ha-card) { --season-wheel-color-spring: lime; }'
     );
+  });
+
+  test('with CSS.supports a colour must be a valid colour value', () => {
+    const original = Object.getOwnPropertyDescriptor(globalThis, 'CSS');
+    expect(original).toBeUndefined();
+    const supports = jest.fn(
+      (_property: string, value: string) => !value.includes('!important') && value !== 'rgb(1,2,3'
+    );
+    Object.defineProperty(globalThis, 'CSS', { value: { supports }, configurable: true });
+    try {
+      expect(
+        colorOverrideCss({
+          ...DEFAULT_COLORS,
+          spring: 'red !important',
+          summer: 'rgb(1,2,3',
+          winter: 'var(--my-winter)',
+        })
+      ).toBe(':where(ha-card) { --season-wheel-color-winter: var(--my-winter); }');
+      expect(supports).toHaveBeenCalledWith('color', 'red !important');
+      expect(supports).toHaveBeenCalledWith('color', 'rgb(1,2,3');
+      expect(supports).toHaveBeenCalledWith('color', 'var(--my-winter)');
+    } finally {
+      delete (globalThis as { CSS?: unknown }).CSS;
+    }
   });
 
   test('colorOverrideCss is empty when every colour is dropped or default', () => {
@@ -612,8 +654,44 @@ describe('card-mod', () => {
     setEntityState(mock, ENTITY, 'winter');
     card.setConfig({ ...config, show_sentence: false });
     await card.updateComplete;
+    card.remove();
+    document.body.appendChild(card);
     await flushPromises();
     expect(FakeCardMod.applyToElement).toHaveBeenCalledTimes(1);
+  });
+
+  test('a card removed while card-mod loads is skipped, and handled when it is attached again', async () => {
+    const mock = new HomeAssistantMock();
+    addSolsticeHubCalendar(mock);
+    const card = document.createElement('season-wheel-card') as CardUnderTest & {
+      firstUpdated(): void;
+    };
+    card.setConfig({ type: TYPE, entity: ENTITY, card_mod: CARD_MOD });
+    card.hass = mock.hass;
+    // card-mod is already defined, so its promise settles right after firstUpdated; detaching the
+    // card inside firstUpdated puts the removal before that.
+    const firstUpdated = card.firstUpdated.bind(card);
+    card.firstUpdated = (): void => {
+      firstUpdated();
+      card.remove();
+    };
+    document.body.appendChild(card);
+    await card.updateComplete;
+    await flushPromises();
+    expect(card.isConnected).toBe(false);
+    expect(FakeCardMod.applyToElement).not.toHaveBeenCalled();
+
+    document.body.appendChild(card);
+    await flushPromises();
+    expect(FakeCardMod.applyToElement).toHaveBeenCalledTimes(1);
+    expect(FakeCardMod.applyToElement).toHaveBeenCalledWith(
+      card,
+      expect.anything(),
+      CARD_MOD,
+      expect.anything(),
+      true,
+      expect.any(String)
+    );
   });
 
   test('a config without card_mod does not call card-mod', async () => {

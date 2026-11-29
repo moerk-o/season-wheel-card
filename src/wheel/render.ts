@@ -132,9 +132,10 @@ function currentText(vm: WheelViewModel): SVGTemplateResult {
 export function renderWheel(vm: WheelViewModel): TemplateResult {
   return html`<svg
     class="wheel"
-    viewBox="0 0 460 350"
+    viewBox=${`0 0 ${VIEWBOX.width} ${VIEWBOX.height}`}
     preserveAspectRatio="xMidYMid meet"
     role="img"
+    aria-label=${vm.label}
   >
     ${fadeDefs()} ${disc(vm)} ${neighborText(vm.previous, 'previous', -NEIGHBOR_ANGLE)}
     ${neighborText(vm.next, 'next', NEIGHBOR_ANGLE)} ${currentText(vm)}

@@ -11,7 +11,7 @@ function declared(name: string): string | undefined {
 
 describe('cardStyles: layout', () => {
   test('host is a block element, ha-card a column flexbox, both without forced dimensions', () => {
-    expect(text).toMatch(/:host\s*{\s*display: block;\s*}/);
+    expect(text).toMatch(/:host\s*{\s*display: block;/);
     expect(text).toMatch(
       /\sha-card\s*{\s*display: flex;\s*flex-direction: column;\s*box-sizing: border-box;\s*overflow: hidden;\s*}/
     );
@@ -92,8 +92,19 @@ describe('cardStyles: CSS custom properties', () => {
   test('the defaults are declared on ha-card with zero specificity so card-mod can override them', () => {
     const block = /:where\(ha-card\)\s*{([^}]*)}/.exec(text)?.[1] ?? '';
     const names = Array.from(block.matchAll(/(--season-wheel-[\w-]+):/g), (match) => match[1]);
-    expect(names).toHaveLength(25);
-    expect(new Set(names).size).toBe(25);
+    expect(names).toHaveLength(21);
+    expect(new Set(names).size).toBe(21);
+    expect(names.some((name) => name?.startsWith('--season-wheel-color-'))).toBe(false);
+  });
+
+  // The colors option sets them on ha-card with :where(ha-card); a default on ha-card itself would
+  // tie with that and win by order, so the defaults are inherited from the host instead.
+  test('the season colours are declared on the host, nowhere else', () => {
+    const host = /:host\s*{([^}]*)}/.exec(text)?.[1] ?? '';
+    const names = Array.from(host.matchAll(/(--season-wheel-[\w-]+):/g), (match) => match[1]);
+    expect(names).toEqual(SEASON_ORDER.map((id) => `--season-wheel-color-${id}`));
+    const all = Array.from(text.matchAll(/(--season-wheel-color-[\w-]+):/g));
+    expect(all).toHaveLength(4);
   });
 
   test('every --season-wheel-* variable that is used is also declared', () => {
@@ -151,9 +162,8 @@ describe('cardStyles: wheel rules', () => {
       /\.icon ha-icon\s*{[^}]*--mdc-icon-size: var\(--season-wheel-icon-size\);/
     );
     expect(text).toMatch(/\.icon ha-icon\s*{[^}]*color: var\(--season-wheel-text-color\);/);
-    expect(text).toMatch(
-      /\.icon ha-icon\s*{[^}]*filter: drop-shadow\(0 0 1\.5px var\(--season-wheel-text-outline\)\);/
-    );
+    // WebKit mispositions foreignObject content that gets its own layer, e.g. through a filter.
+    expect(text).not.toMatch(/filter|drop-shadow/);
     expect(text).toMatch(
       /\.text\.neighbor \.icon ha-icon\s*{\s*--mdc-icon-size: var\(--season-wheel-icon-size-neighbor\);/
     );

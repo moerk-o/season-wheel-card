@@ -43,6 +43,33 @@ describe('parseDate', () => {
     expect(parseDate(1797886199000)).toEqual(new Date(1797886199000));
   });
 
+  test('keeps the milliseconds of a number', () => {
+    expect(parseDate(1797886199123)?.getMilliseconds()).toBe(123);
+  });
+
+  test('rejects a number beyond the range of a Date', () => {
+    expect(parseDate(9e15)).toBeUndefined();
+  });
+
+  test('reads a space between date and time like the T form (input_datetime)', () => {
+    expect(parseDate('2026-12-21 20:49:59')).toEqual(new Date(2026, 11, 21, 20, 49, 59));
+    expect(parseDate('2026-12-21 20:49:59+00:00')).toEqual(
+      new Date(Date.UTC(2026, 11, 21, 20, 49, 59))
+    );
+  });
+
+  test.each([
+    '2026',
+    '5',
+    'Dec 21',
+    'December 21, 2026',
+    '21.12.2026',
+    '2026-12-21x',
+    '12/21/2026',
+  ])('rejects %p, which does not start with an ISO day', (value) => {
+    expect(parseDate(value)).toBeUndefined();
+  });
+
   test.each([NaN, Infinity, -Infinity])('rejects the non-finite number %p', (value) => {
     expect(parseDate(value)).toBeUndefined();
   });

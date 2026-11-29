@@ -37,6 +37,14 @@ function neighbour(
   };
 }
 
+function mainSentence(season: string, period: Period, locale: Locale, hass: HomeAssistant): string {
+  return format(t(locale, 'sentence.main'), {
+    season,
+    start: formatDate(period.start, hass),
+    end: formatDate(period.end, hass),
+  });
+}
+
 export function buildViewModel(
   data: WheelData,
   config: NormalizedConfig,
@@ -45,12 +53,14 @@ export function buildViewModel(
   const locale = pickLocale(hass);
   const { current, progress } = data;
   const period = periodOf(current);
+  const name = seasonName(current, locale);
+  const percent = progress === undefined ? undefined : formatPercent(progress, hass);
   return {
     current: {
       id: current.id,
       icon: current.icon,
-      name: seasonName(current, locale),
-      percent: progress === undefined ? undefined : formatPercent(progress, hass),
+      name,
+      percent,
       start: period ? formatDate(period.start, hass) : undefined,
       until: t(locale, 'until'),
       end: period ? formatDate(period.end, hass) : undefined,
@@ -59,6 +69,10 @@ export function buildViewModel(
     next: neighbour(data.next, locale, hass),
     hidden: { id: data.hidden.id },
     progress: progress === undefined ? undefined : progress / 100,
+    // The sentence says it all; without a period the name and, when known, the percent remain.
+    label: period
+      ? mainSentence(name, period, locale, hass)
+      : [name, percent].filter((part) => part !== undefined).join(', '),
     showProgress: config.show_progress,
     showPercent: config.show_percent,
   };
@@ -74,11 +88,7 @@ export function hasCurrentPeriod(data: WheelData): data is DatedWheelData {
 export function buildSentence(data: DatedWheelData, hass: HomeAssistant): SentenceViewModel {
   const locale = pickLocale(hass);
   return {
-    main: format(t(locale, 'sentence.main'), {
-      season: seasonName(data.current, locale),
-      start: formatDate(data.current.start, hass),
-      end: formatDate(data.current.end, hass),
-    }),
+    main: mainSentence(seasonName(data.current, locale), data.current, locale, hass),
     next: t(locale, `sentence.next.${data.next.id}`),
   };
 }

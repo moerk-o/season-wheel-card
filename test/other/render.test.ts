@@ -47,6 +47,7 @@ function makeViewModel(
     next: { id: next, icon: ICONS[next], name: NAMES[next], range: '21.12. - 20.03.' },
     hidden: { id: seasonAt(index + 2) },
     progress: 0.75,
+    label: 'It is Autumn, from 23.09.2026 to 21.12.2026.',
     showProgress: true,
     showPercent: true,
     ...overrides,
@@ -91,12 +92,15 @@ function mockupKeil(w1: number, w2: number): string {
 }
 
 describe('renderWheel: svg frame', () => {
-  test('is a single svg with the fixed viewBox, aspect ratio and role', () => {
+  test('is a single svg with the fixed viewBox, aspect ratio, role and accessible name', () => {
     const svgElement = renderToSvg(makeViewModel());
     expect(svgElement.getAttribute('class')).toBe('wheel');
     expect(svgElement.getAttribute('viewBox')).toBe('0 0 460 350');
     expect(svgElement.getAttribute('preserveAspectRatio')).toBe('xMidYMid meet');
     expect(svgElement.getAttribute('role')).toBe('img');
+    expect(svgElement.getAttribute('aria-label')).toBe(
+      'It is Autumn, from 23.09.2026 to 21.12.2026.'
+    );
     expect(svgElement.namespaceURI).toBe('http://www.w3.org/2000/svg');
   });
 

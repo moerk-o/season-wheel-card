@@ -69,6 +69,7 @@ describe('buildViewModel', () => {
       next: { id: 'winter', icon: 'mdi:snowflake', name: 'Winter', range: '21.12. bis 20.03.' },
       hidden: { id: 'spring' },
       progress: 0.753,
+      label: 'Es ist Herbst, vom 23.09.2026 bis 21.12.2026.',
       showProgress: true,
       showPercent: true,
     });
@@ -225,6 +226,36 @@ describe('buildViewModel', () => {
     const viewModel = buildViewModel(makeAutumnWheelData(), makeConfig(), hass);
     expect(viewModel.current.start).toBe('2026.09.23');
     expect(viewModel.previous.range).toBe('06.21. bis 09.23.');
+  });
+});
+
+describe('buildViewModel: accessible label', () => {
+  test('with both dates the label is the main sentence', () => {
+    const data = onMockupDays(makeAutumnWheelData());
+    const viewModel = buildViewModel(data, makeConfig(), hassIn('en'));
+    expect(viewModel.label).toBe('It is Autumn, from 09/23/2026 to 12/21/2026.');
+    expect(viewModel.label).toBe(buildSentence(dated(data), hassIn('en')).main);
+  });
+
+  test.each([
+    ['de', true, `Herbst, 75${NBSP}%`],
+    ['en', true, 'Autumn, 75%'],
+    ['de', false, 'Herbst'],
+  ] as const)(
+    'without dates in %s (progress %p) the label is "%s"',
+    (language, withProgress, label) => {
+      const data = withoutNames(makeAutumnWheelData());
+      delete data.current.end;
+      if (!withProgress) delete data.progress;
+      expect(buildViewModel(data, makeConfig(), hassIn(language)).label).toBe(label);
+    }
+  );
+
+  test('the label keeps the percent even when show_percent is off', () => {
+    const data = withoutNames(makeAutumnWheelData());
+    delete data.current.start;
+    const viewModel = buildViewModel(data, makeConfig({ show_percent: false }), hassIn('en'));
+    expect(viewModel.label).toBe('Autumn, 75%');
   });
 });
 

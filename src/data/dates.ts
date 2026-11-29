@@ -1,14 +1,20 @@
 const PLAIN_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 
+/** Date.parse accepts far more than ISO ("2026", "5", "Dec 21"); only an ISO day may follow. */
+const ISO_DAY_FIRST = /^\d{4}-\d{2}-\d{2}(?:$|[T ])/;
+
 const NO_VALUE = new Set(['', 'unavailable', 'unknown']);
 
 /**
  * Turns a sensor state or attribute into an instant. Accepts ISO timestamps (with or without
- * offset), plain `YYYY-MM-DD` dates and epoch milliseconds; anything else yields undefined.
+ * offset, `T` or a space between date and time), plain `YYYY-MM-DD` dates and epoch milliseconds;
+ * anything else yields undefined.
  */
 export function parseDate(value: unknown): Date | undefined {
   if (typeof value === 'number') {
-    return Number.isFinite(value) ? new Date(value) : undefined;
+    // Covers NaN and the infinities as well as numbers beyond the range of a Date.
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? undefined : date;
   }
   if (typeof value !== 'string') {
     return undefined;
@@ -30,6 +36,10 @@ export function parseDate(value: unknown): Date | undefined {
       ? date
       : undefined;
   }
-  const time = Date.parse(text);
+  if (!ISO_DAY_FIRST.test(text)) {
+    return undefined;
+  }
+  // input_datetime states use a space between date and time; WebKit's Date.parse rejects that.
+  const time = Date.parse(text.replace(' ', 'T'));
   return Number.isNaN(time) ? undefined : new Date(time);
 }

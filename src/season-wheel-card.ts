@@ -1,5 +1,5 @@
 import { LitElement, html, nothing, type PropertyValues, type TemplateResult } from 'lit';
-import { customElement, property, state } from 'lit/decorators.js';
+import { property, state } from 'lit/decorators.js';
 import { normalizeConfig, type NormalizedConfig } from './data/config.js';
 import { discoverSeasonSensors } from './data/discovery.js';
 import { resolveWheelData, type ResolveResult } from './data/resolve.js';
@@ -60,10 +60,12 @@ export const CARD_ENTRY: CustomCardEntry = {
   preview: true,
 };
 
-/** Adds the card to the Lovelace card picker. */
+/** Adds the card to the Lovelace card picker; a second load of the resource adds nothing. */
 export function registerCustomCard(target: { customCards?: CustomCardEntry[] }): void {
   target.customCards = target.customCards ?? [];
-  target.customCards.push(CARD_ENTRY);
+  if (!target.customCards.some((entry) => entry.type === CARD_ENTRY.type)) {
+    target.customCards.push(CARD_ENTRY);
+  }
 }
 
 registerCustomCard(window);
@@ -83,19 +85,27 @@ const CARD_WARNING_KEYS: Readonly<Record<ResolveFailure['reason'], string>> = {
   invalid_state: 'warning.invalid_state',
 };
 
-// A colour value is written into a declaration; these characters could end it or open a new rule.
-const UNSAFE_CSS_VALUE = /[;{}]/;
+// Fallback where CSS.supports is missing (jsdom): characters that could end the declaration, open
+// a new rule or make it !important, which would beat card-mod.
+const UNSAFE_CSS_VALUE = /[;{}!]/;
+
+/** A colour value is written into a declaration, so it must be one complete, valid value. */
+function isSafeColor(value: string): boolean {
+  return typeof globalThis.CSS?.supports === 'function'
+    ? globalThis.CSS.supports('color', value)
+    : !UNSAFE_CSS_VALUE.test(value);
+}
 
 /** Declarations for every configured colour that differs from the default; empty when none does. */
 export function colorOverrideCss(colors: Readonly<Record<SeasonId, string>>): string {
   const declarations = SEASON_ORDER.flatMap((id) => {
     const value = colors[id].trim();
-    if (value === '' || value === DEFAULT_COLORS[id] || UNSAFE_CSS_VALUE.test(value)) {
+    if (value === '' || value === DEFAULT_COLORS[id] || !isSafeColor(value)) {
       return [];
     }
     return [`--season-wheel-color-${id}: ${value};`];
   });
-  return declarations.length > 0 ? `ha-card { ${declarations.join(' ')} }` : '';
+  return declarations.length > 0 ? `:where(ha-card) { ${declarations.join(' ')} }` : '';
 }
 
 // Kept on one line so that formatting adds no whitespace text nodes to the stylesheet or sentence.
@@ -106,10 +116,9 @@ function colorStyle(cssText: string): TemplateResult {
 
 // prettier-ignore
 function sentenceBlock(sentence: SentenceViewModel): TemplateResult {
-  return html`<div class="sentence">${sentence.main}<span class="sentence-next">${sentence.next}</span></div>`;
+  return html`<div class="sentence">${sentence.main} <span class="sentence-next">${sentence.next}</span></div>`;
 }
 
-@customElement('season-wheel-card')
 export class SeasonWheelCard extends LitElement {
   static styles = cardStyles;
 
@@ -121,6 +130,8 @@ export class SeasonWheelCard extends LitElement {
   private _rawConfig?: Readonly<Record<string, unknown>>;
 
   private _refreshTimer?: ReturnType<typeof setInterval>;
+
+  private _cardModApplied = false;
 
   static getConfigElement(): HTMLElement {
     return document.createElement('season-wheel-card-editor');
@@ -164,6 +175,11 @@ export class SeasonWheelCard extends LitElement {
   connectedCallback(): void {
     super.connectedCallback();
     this._refreshTimer = setInterval(() => this.requestUpdate(), REFRESH_INTERVAL_MS);
+    // A card moved in the DOM before card-mod was loaded gets another chance; the first connect
+    // is handled by firstUpdated.
+    if (this.hasUpdated) {
+      this._applyCardMod();
+    }
   }
 
   disconnectedCallback(): void {
@@ -175,11 +191,19 @@ export class SeasonWheelCard extends LitElement {
   // The card's own DOM is complete after the first render (appendix D, rule 2); this only adds
   // card-mod's element once card-mod is loaded, which may be later than this card.
   protected firstUpdated(): void {
+    this._applyCardMod();
+  }
+
+  private _applyCardMod(): void {
     const rawConfig = this._rawConfig;
     if (!rawConfig?.card_mod) {
       return;
     }
     void customElements.whenDefined('card-mod').then(() => {
+      // A card removed while card-mod was loading is left alone; it may have been replaced.
+      if (this._cardModApplied || !this.isConnected) {
+        return;
+      }
       // Looked up instead of taking the promise value: older browsers resolve with undefined.
       const cardMod: CardModConstructor | undefined = customElements.get('card-mod');
       if (typeof cardMod?.applyToElement !== 'function') {
@@ -193,6 +217,7 @@ export class SeasonWheelCard extends LitElement {
         true,
         'type-custom-season-wheel-card'
       );
+      this._cardModApplied = true;
     });
   }
 
@@ -260,9 +285,10 @@ export class SeasonWheelCard extends LitElement {
         <ha-alert alert-type="warning" class="warning">${this._warning(result, hass)}</ha-alert>
       </ha-card>`;
     }
-    // A stylesheet, not a style attribute (appendix D, rule 6): it beats the zero-specificity
-    // :where(ha-card) defaults, and card-mod appends its own <style> later in this shadow root, so
-    // an equally specific ha-card { --season-wheel-color-...: ... } from card-mod still wins.
+    // A stylesheet, not a style attribute (appendix D, rule 6). It sets the colours on ha-card with
+    // :where(ha-card), which beats the defaults inherited from :host. card-mod's
+    // ha-card { --season-wheel-color-...: ... } beats it by specificity, whether card-mod puts its
+    // <style> before (card-mod 4) or after this one in the shadow root.
     const colorCss = colorOverrideCss(config.colors);
     // Without a known period there is no sentence at all (konzept.md section 6, step 3).
     const sentence =
@@ -275,4 +301,9 @@ export class SeasonWheelCard extends LitElement {
       ${sentence ? sentenceBlock(sentence) : nothing}
     </ha-card>`;
   }
+}
+
+// A resource loaded twice (e.g. once as module, once with a cache-busting query) must not throw.
+if (!customElements.get('season-wheel-card')) {
+  customElements.define('season-wheel-card', SeasonWheelCard);
 }

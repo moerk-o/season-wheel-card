@@ -10,8 +10,15 @@ const sliceFills = unsafeCSS(
 );
 
 export const cardStyles = css`
+  /*
+   * The season colours are declared on the host and inherited into ha-card, so that the colors
+   * option can set them on ha-card itself with :where(ha-card) (zero specificity, see
+   * colorOverrideCss) and card-mod's ha-card { --season-wheel-color-...: ... } still beats that by
+   * specificity, wherever card-mod puts its <style> in the shadow root.
+   */
   :host {
     display: block;
+    ${seasonColorDefaults}
   }
 
   /*
@@ -31,7 +38,6 @@ export const cardStyles = css`
    * would win the tie and card-mod's ha-card { --season-wheel-...: ... } would have no effect.
    */
   :where(ha-card) {
-    ${seasonColorDefaults}
     --season-wheel-opacity-done: 0.72;
     --season-wheel-opacity-open: 0.22;
     --season-wheel-opacity-neighbor: 0.6;
@@ -148,8 +154,6 @@ export const cardStyles = css`
     width: 100%;
     height: 100%;
     color: var(--season-wheel-text-color);
-    /* SVG stroke does not reach into ha-icon, so a shadow gives the symbol its edge instead. */
-    filter: drop-shadow(0 0 1.5px var(--season-wheel-text-outline));
     --mdc-icon-size: var(--season-wheel-icon-size);
   }
 

@@ -1,5 +1,5 @@
 import { LitElement, css, html, nothing, type TemplateResult } from 'lit';
-import { customElement, property, state } from 'lit/decorators.js';
+import { property, state } from 'lit/decorators.js';
 import type { HomeAssistant } from './hass-types.js';
 import { pickLocale, t, type Locale } from './i18n/translations.js';
 import {
@@ -133,7 +133,6 @@ export function formDataToConfig(
   return config;
 }
 
-@customElement('season-wheel-card-editor')
 export class SeasonWheelCardEditor extends LitElement {
   static styles = css`
     .note {
@@ -194,4 +193,8 @@ export class SeasonWheelCardEditor extends LitElement {
       new CustomEvent('config-changed', { detail: { config }, bubbles: true, composed: true })
     );
   }
+}
+
+if (!customElements.get('season-wheel-card-editor')) {
+  customElements.define('season-wheel-card-editor', SeasonWheelCardEditor);
 }
