@@ -1,6 +1,7 @@
 {
   "name": "season-wheel-card",
   "version": "1.0.0",
+  "private": true,
   "description": "A Home Assistant Lovelace card that shows the current season as a wheel with the previous and next season beside it",
   "type": "module",
   "main": "dist/season-wheel-card.js",
@@ -20,7 +21,7 @@
     "custom-card",
     "season"
   ],
-  "author": "",
+  "author": "moerk-o",
   "license": "MIT",
   "dependencies": {
     "lit": "^3.3.3"

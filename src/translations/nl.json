@@ -1,0 +1,44 @@
+{
+  "season": {
+    "spring": "Lente",
+    "summer": "Zomer",
+    "autumn": "Herfst",
+    "winter": "Winter"
+  },
+  "until": "tot",
+  "range": "{start} tot {end}",
+  "sentence": {
+    "current": {
+      "spring": "Het is lente, van {start} tot {end}.",
+      "summer": "Het is zomer, van {start} tot {end}.",
+      "autumn": "Het is herfst, van {start} tot {end}.",
+      "winter": "Het is winter, van {start} tot {end}."
+    },
+    "next": {
+      "spring": "Daarna komt de lente.",
+      "summer": "Daarna komt de zomer.",
+      "autumn": "Daarna komt de herfst.",
+      "winter": "Daarna komt de winter."
+    }
+  },
+  "warning": {
+    "entity_not_found": "Entiteit niet beschikbaar: {entity}",
+    "entity_unavailable": "{entity} is momenteel niet beschikbaar",
+    "invalid_state": "{entity} heeft geen seizoenstoestand (spring, summer, autumn, winter)"
+  },
+  "hint": {
+    "select_entity": "Kies een entiteit met het huidige seizoen."
+  },
+  "editor": {
+    "entity": "Seizoensentiteit",
+    "entity_helper": "Sensor met de toestand spring, summer, autumn of winter (SolsticeHub: Huidig seizoen)",
+    "show_progress": "Voortgangslijn tonen",
+    "show_percent": "Percentage tonen",
+    "show_sentence": "Zin onder het wiel tonen",
+    "color_spring": "Kleur lente",
+    "color_summer": "Kleur zomer",
+    "color_autumn": "Kleur herfst",
+    "color_winter": "Kleur winter",
+    "yaml_only": "Eigen bronnen voor voortgang en data (progress, seasons) en de pictogrammen (icons) kunnen alleen in YAML worden ingesteld."
+  }
+}

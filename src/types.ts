@@ -49,8 +49,10 @@ export interface WheelViewModel {
   previous: { id: SeasonId; icon: string; name: string; range?: string };
   next: { id: SeasonId; icon: string; name: string; range?: string };
   hidden: { id: SeasonId };
-  /** 0..1 fraction used for the progress wedge, undefined = no progress wedge */
+  /** 0..1 fraction used for the progress line on the rim, undefined = no progress line */
   progress?: number;
+  /** Accessible name of the wheel graphic */
+  label: string;
   showProgress: boolean;
   showPercent: boolean;
 }

@@ -1,3 +1,5 @@
+process.env.TZ = 'Europe/Berlin';
+
 // Lit ships ESM only. Jest runs CommonJS here, so the Lit packages are let through
 // transformIgnorePatterns and compiled to CommonJS by ts-jest like the sources.
 const litPackages = ['lit', '@lit', 'lit-html', 'lit-element', '@lit-labs'].join('|');
