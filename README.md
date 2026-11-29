@@ -290,3 +290,5 @@ The dividers use the card background colour by default. With a transparent card,
 ## License
 
 MIT — see [`LICENSE`](LICENSE)
+
+The release file bundles [Lit](https://lit.dev/) under the BSD 3-Clause License; see [`THIRD_PARTY_LICENSES.md`](THIRD_PARTY_LICENSES.md).
